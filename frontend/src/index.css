@@ -2134,3 +2134,24 @@ img, video, iframe, canvas, svg {
         font-size: 16px !important;
     }
 }
+
+/* Doodle mascot: hand-lettered captions and a gentle idle motion */
+.doodle-text {
+    font-family: 'Gochi Hand', 'Comic Sans MS', cursive;
+    letter-spacing: 0.02em;
+}
+
+@keyframes buddy-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
+
+@keyframes buddy-shake {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .buddy-bob { animation: buddy-bob 2.6s ease-in-out infinite; }
+    .buddy-shake { animation: buddy-shake 0.45s ease-in-out infinite; transform-origin: 50% 90%; }
+}
