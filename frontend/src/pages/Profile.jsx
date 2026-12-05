@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { useRole } from "../context/RoleContext";
+import { useWorkspace } from "../context/WorkspaceContext";
+import RoleBadge from "../components/common/RoleBadge";
+import { avatarColor, initials } from "../components/tasks/taskMeta";
 import { motion } from "framer-motion";
 import axiosClient from "../api/axiosClient";
 import { useFeedback } from "../components/common/Feedback";
@@ -11,23 +13,20 @@ import {
 } from "lucide-react";
 
 /* ── Avatar ──────────────────────────────────────────── */
-const Avatar = ({ name, size = 80 }) => {
-    const initials = (name || "?")
-        .split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-    return (
-        <div
-            style={{
-                width: size, height: size, fontSize: size * 0.38,
-                background: "linear-gradient(135deg, #7c3aed, #3b82f6)",
-                color: "#fff",
-                flexShrink: 0,
-            }}
-            className="rounded-full flex items-center justify-center font-bold shadow-lg"
-        >
-            {initials}
-        </div>
-    );
-};
+// Same colour and initials as the avatar in the header and on task rows
+const Avatar = ({ name, email, size = 80 }) => (
+    <div
+        style={{
+            width: size, height: size, fontSize: size * 0.38,
+            background: avatarColor(email || name),
+            color: "#fff",
+            flexShrink: 0,
+        }}
+        className="rounded-full flex items-center justify-center font-bold shadow-lg"
+    >
+        {initials(name || email || "U")}
+    </div>
+);
 
 /* ── Input component ─────────────────────────────────── */
 const Input = ({ icon: Icon, value, onChange, type = "text", placeholder, readOnly, className = "", rightEl, ...rest }) => (
@@ -90,7 +89,7 @@ const PrimaryBtn = ({ children, disabled, type = "submit", onClick }) => (
 /* ════════════════════════════════════════════════════════ */
 const Profile = () => {
     const { user, updateUser, startSession } = useAuth();
-    const { roleConfig } = useRole();
+    const { currentWorkspace } = useWorkspace();
 
     const [profile, setProfile] = useState({
         name: user?.name || "",
@@ -219,7 +218,7 @@ const Profile = () => {
                                     className="rounded-full p-1"
                                     style={{ background: "var(--card-bg)", border: "3px solid var(--card-bg)" }}
                                 >
-                                    <Avatar name={profile.name} size={72} />
+                                    <Avatar name={user?.name} email={user?.email} size={72} />
                                 </div>
                                 <button
                                     type="button"
@@ -233,14 +232,8 @@ const Profile = () => {
 
                             {/* Role badges */}
                             <div className="flex flex-wrap items-center gap-2 pb-1">
-                                {roleConfig && (
-                                    <span
-                                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full"
-                                        style={{ background: roleConfig.color, color: roleConfig.textColor }}
-                                    >
-                                        {roleConfig.emoji} {roleConfig.label}
-                                    </span>
-                                )}
+                                {/* The role in the selected workspace, shown the same way as in the header */}
+                                {currentWorkspace?.role && <RoleBadge role={currentWorkspace.role} size="lg" />}
                                 {user?.isEmailVerified && (
                                     <div
                                         className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full"

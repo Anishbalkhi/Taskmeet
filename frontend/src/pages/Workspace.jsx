@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Crown, Shield, User, Loader2, ChevronDown, Building2 } from "lucide-react";
+import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import { getWorkspaceMembers, inviteMember, removeMember, updateWorkspace } from "../api/workspaceApi";
@@ -9,25 +9,8 @@ import usePermission from "../hooks/usePermission";
 import { useRole } from "../context/RoleContext";
 import { useFeedback } from "../components/common/Feedback";
 import { avatarColor, initials } from "../components/tasks/taskMeta";
+import RoleBadge from "../components/common/RoleBadge";
 
-/* ── Role badge helper ─────────────────────────────────────── */
-const ROLE_STYLES = {
-    owner: { label: "Owner", icon: Crown, bg: "bg-amber-100", text: "text-amber-700", border: "border-amber-200" },
-    admin: { label: "Admin", icon: Shield, bg: "bg-indigo-100", text: "text-indigo-700", border: "border-indigo-200" },
-    manager: { label: "Manager", icon: Shield, bg: "bg-blue-100", text: "text-blue-700", border: "border-blue-200" },
-    member: { label: "Member", icon: User, bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" },
-};
-
-function RoleBadge({ role }) {
-    const cfg = ROLE_STYLES[role] || ROLE_STYLES.member;
-    const Icon = cfg.icon;
-    return (
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
-            <Icon className="w-3 h-3" />
-            {cfg.label}
-        </span>
-    );
-}
 
 /* ── Main component ─────────────────────────────────────────── */
 const WorkspaceSettings = () => {

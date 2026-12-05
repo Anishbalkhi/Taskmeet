@@ -234,7 +234,7 @@ const CreateWorkspace = () => {
                             >
                                 {loading ? (
                                     <>
-                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                        <div className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }}></div>
                                         Creating...
                                     </>
                                 ) : (

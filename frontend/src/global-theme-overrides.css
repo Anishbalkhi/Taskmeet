@@ -253,3 +253,34 @@ h6:not([class*='text-']) {
 div[class*="bg-gray"]:not(.bg-gradient-to-) {
     transition: background-color 0.2s ease;
 }
+/* Solid "primary" surfaces written as bg-gray-900 + text-white.
+   Without this they stay near-black in dark mode and disappear into the page. */
+.bg-gray-900 {
+    background: var(--accent-primary) !important;
+    color: var(--text-inverse) !important;
+}
+
+.bg-gray-900.text-white,
+.bg-gray-900 .text-white {
+    color: var(--text-inverse) !important;
+}
+
+.hover\:bg-gray-800:hover {
+    background: var(--accent-hover) !important;
+}
+
+/* Active tab underline and strong input focus */
+.border-gray-900,
+.focus\:border-gray-900:focus {
+    border-color: var(--text-primary) !important;
+}
+
+.focus\:ring-gray-900:focus {
+    --tw-ring-color: var(--border-hover) !important;
+}
+
+/* Row dividers */
+/* Tailwind v4 puts the divider on every child except the last */
+.divide-gray-50>* {
+    border-color: var(--card-border) !important;
+}

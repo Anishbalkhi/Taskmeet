@@ -7,22 +7,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import ThemeToggle from "../ThemeToggle";
 import { useNotifications } from "../../context/NotificationContext";
 import { avatarColor, initials } from "../tasks/taskMeta";
+import RoleBadge from "../common/RoleBadge";
 
-/* Tiny role badge used inside the workspace dropdown */
-const ROLE_META = {
-    owner: { label: 'Owner', cls: 'bg-amber-100 text-amber-700' },
-    admin: { label: 'Admin', cls: 'bg-amber-100 text-amber-700' },
-    manager: { label: 'Manager', cls: 'bg-blue-100 text-blue-700' },
-    member: { label: 'Member', cls: 'bg-gray-100 text-gray-600' },
-};
-function RolePill({ role }) {
-    const m = ROLE_META[role] || ROLE_META.member;
-    return (
-        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${m.cls}`}>
-            {m.label}
-        </span>
-    );
-}
 
 const Header = () => {
     const { currentWorkspace, workspaces, setCurrentWorkspace } = useWorkspace();
@@ -109,7 +95,7 @@ const Header = () => {
                         </span>
                         {currentWorkspace?.role && (
                             <span className="hidden sm:inline">
-                                <RolePill role={currentWorkspace.role} />
+                                <RoleBadge size="sm" role={currentWorkspace.role} />
                             </span>
                         )}
                         <ChevronDown
@@ -159,7 +145,7 @@ const Header = () => {
                                                 <span className="truncate font-medium">{ws.name}</span>
                                             </div>
                                             <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                                                <RolePill role={ws.role} />
+                                                <RoleBadge size="sm" role={ws.role} />
                                                 {currentWorkspace?.id === ws.id && (
                                                     <Check className="w-3.5 h-3.5" style={{ color: 'var(--accent-secondary)' }} />
                                                 )}
@@ -303,7 +289,7 @@ const Header = () => {
                                 {currentWorkspace && (
                                     <div className="px-4 py-2 flex items-center gap-2" style={{ borderBottom: '1px solid var(--border-primary)' }}>
                                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Role:</span>
-                                        <RolePill role={currentWorkspace.role} />
+                                        <RoleBadge size="sm" role={currentWorkspace.role} />
                                     </div>
                                 )}
 
