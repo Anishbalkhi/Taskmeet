@@ -8,7 +8,7 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Express](https://img.shields.io/badge/Express.js-4-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![SendGrid](https://img.shields.io/badge/SendGrid-Email-1A82E2?style=for-the-badge&logo=twilio&logoColor=white)](https://sendgrid.com/)
+[![Brevo](https://img.shields.io/badge/Brevo-Email-0B996E?style=for-the-badge)](https://www.brevo.com/)
 
 **MeetTask AI** is a full-stack collaborative workspace management app where teams can manage workspaces, assign tasks, track progress, and get real-time notifications — all in one place.
 
@@ -44,7 +44,7 @@
 - Protected routes with role-based guards
 
 ### 📧 Email Service
-- Transactional emails via **SendGrid**
+- Transactional emails via **Brevo**
 - Account verification email
 - Password reset email
 - Workspace invitation email
@@ -65,7 +65,7 @@
 | **Backend** | Node.js, Express.js |
 | **Database** | MongoDB Atlas (Mongoose ODM) |
 | **Auth** | JWT (JSON Web Tokens) |
-| **Email** | SendGrid Transactional Email API |
+| **Email** | Brevo SMTP (Nodemailer) |
 | **Styling** | Vanilla CSS with CSS Variables, Glassmorphism |
 | **HTTP Client** | Axios |
 
@@ -99,7 +99,7 @@ MeetTask-main/
 │   │   │   ├── taskRoutes.js
 │   │   │   └── notificationRoutes.js
 │   │   ├── services/
-│   │   │   └── emailService.js     # SendGrid integration
+│   │   │   └── emailService.js     # Brevo integration
 │   │   └── server.js
 │   ├── .env                        # Environment variables (not committed)
 │   └── package.json
@@ -138,7 +138,7 @@ MeetTask-main/
 - Node.js v18+
 - npm v9+
 - MongoDB Atlas account (free tier works)
-- SendGrid account (free tier works)
+- Brevo account (free plan: 300 emails/day)
 
 ### 1. Clone the Repository
 
@@ -161,9 +161,10 @@ PORT=8080
 MONGODB_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=your_jwt_secret_key
 JWT_EXPIRATION=7d
-SENDGRID_API_KEY=your_sendgrid_api_key
-SENDGRID_FROM_EMAIL=your_verified_sender_email
-SENDGRID_FROM_NAME=MeetTask
+BREVO_SMTP_LOGIN=your_brevo_smtp_login
+BREVO_SMTP_KEY=your_brevo_smtp_key
+EMAIL_FROM_ADDRESS=your_verified_sender_email
+EMAIL_FROM_NAME=MeetTask
 FRONTEND_URL=http://localhost:5173
 ```
 

@@ -5,24 +5,29 @@ import { ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import AnimatedBackground from "../components/common/AnimatedBackground";
 import ThemeToggle from "../components/ThemeToggle";
+import { TextField, PasswordField, FormAlert, GoogleButton, OrDivider } from "../components/common/AuthFields";
 
 const Register = () => {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setError("");
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    setLoading(true);
 
     try {
       await register(form.name, form.email, form.password);
       navigate("/verify-info");
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(err.response?.data?.message || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -44,7 +49,7 @@ const Register = () => {
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.2 }}
         >
           <Link
             to="/"
@@ -67,7 +72,7 @@ const Register = () => {
           }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
+          transition={{ duration: 0.2, delay: 0.05 }}
         >
           <div className="mb-8">
             <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
@@ -78,89 +83,63 @@ const Register = () => {
             </p>
           </div>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-6 shake">
-              <p className="text-red-700 text-sm">{error}</p>
-            </div>
-          )}
+          {error && <FormAlert>{error}</FormAlert>}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Full Name
-              </label>
-              <input
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-                className="w-full px-3 py-2 rounded text-sm focus:outline-none transition-colors"
-                style={{
-                  background: 'var(--input-bg)',
-                  border: '1px solid var(--input-border)',
-                  color: 'var(--text-primary)'
-                }}
-                placeholder="John Doe"
-              />
-            </div>
+            <TextField
+              id="register-name"
+              label="Full name"
+              type="text"
+              autoComplete="name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+              placeholder="Jane Doe"
+            />
 
-            <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Email
-              </label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                required
-                className="w-full px-3 py-2 rounded text-sm focus:outline-none transition-colors"
-                style={{
-                  background: 'var(--input-bg)',
-                  border: '1px solid var(--input-border)',
-                  color: 'var(--text-primary)'
-                }}
-                placeholder="you@example.com"
-              />
-            </div>
+            <TextField
+              id="register-email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              required
+              placeholder="you@example.com"
+            />
 
-            <div>
-              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Password
-              </label>
-              <input
-                type="password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                required
-                className="w-full px-3 py-2 rounded text-sm focus:outline-none transition-colors"
-                style={{
-                  background: 'var(--input-bg)',
-                  border: '1px solid var(--input-border)',
-                  color: 'var(--text-primary)'
-                }}
-                placeholder="••••••••"
-              />
-              <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>
-                Must be at least 8 characters
-              </p>
-            </div>
+            <PasswordField
+              id="register-password"
+              label="Password"
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required
+              minLength={8}
+              showStrength
+              hint="At least 8 characters"
+            />
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full px-6 py-2.5 rounded font-medium transition-all disabled:opacity-50 text-sm magnetic-hover"
-              style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
+              className="w-full px-6 py-2.5 rounded-lg font-semibold transition-opacity disabled:opacity-50 text-sm hover:opacity-90"
+              style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}
             >
-              {loading ? "Creating account..." : "Create account"}
+              {loading ? "Creating account…" : "Create account"}
             </button>
           </form>
+
+          <OrDivider />
+          <GoogleButton onClick={loginWithGoogle} label="Sign up with Google" />
 
           <div className="mt-6 text-center">
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
               Already have an account?{" "}
               <Link
                 to="/login"
-                className="text-gray-900 font-semibold hover:text-gray-700 transition-colors"
+                className="font-semibold hover:underline"
+                style={{ color: "var(--text-primary)" }}
               >
                 Sign in
               </Link>
@@ -168,9 +147,6 @@ const Register = () => {
           </div>
         </motion.div>
 
-        <p className="text-center text-xs text-gray-500 mt-6">
-          By signing up, you agree to our Terms and Privacy Policy
-        </p>
       </div>
     </div>
   );

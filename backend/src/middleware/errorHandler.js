@@ -1,28 +1,14 @@
 import ErrorResponse from '../utils/ErrorResponse.js';
 
 const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Server Error';
 
-  console.error(err.stack);
+  if (err.name === 'CastError') { statusCode = 404; message = `Resource not found with id: ${err.value}`; }
+  if (err.code === 11000) { statusCode = 400; message = 'Duplicate field value entered'; }
+  if (err.name === 'ValidationError') { statusCode = 400; message = Object.values(err.errors).map(v => v.message).join(', '); }
 
-  if (err.name === 'CastError') {
-    error = new ErrorResponse(`Resource not found with id of ${err.value}`, 404);
-  }
-
-  if (err.code === 11000) {
-    error = new ErrorResponse('Duplicate field value entered', 400);
-  }
-
-  if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map(val => val.message);
-    error = new ErrorResponse(message, 400);
-  }
-
-  res.status(error.statusCode || 500).json({
-    success: false,
-    message: error.message || 'Server Error',
-  });
+  res.status(statusCode).json({ success: false, message });
 };
 
 export default errorHandler;

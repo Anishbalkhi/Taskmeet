@@ -14,3 +14,9 @@ export const resetPasswordApi = (token, password) =>
 
 export const verifyEmailApi = (token) =>
   axiosClient.get(`/auth/verify-email?token=${token}`);
+
+export const resendVerificationApi = (email) =>
+  axiosClient.post("/auth/resend-verification", { email });
+
+export const auth0LoginApi = (idToken) =>
+  axiosClient.post("/auth/auth0", { idToken });

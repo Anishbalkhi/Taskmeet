@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { getAllWorkspaces } from "../api/workspaceApi";
 import { getTasks } from "../api/taskApi";
 import { useAuth } from "./AuthContext";
@@ -7,21 +7,12 @@ const WorkspaceContext = createContext();
 
 export const useWorkspace = () => useContext(WorkspaceContext);
 
-// Normalize a task from the API so assignedTo is always { id, name, email } or null
+// Normalize a task from the API to ensure assignedTo is always { id, name, email } or null
 function normalizeTask(task) {
-    let assignedTo = null;
-    if (task.assignedTo) {
-        if (typeof task.assignedTo === "object" && task.assignedTo !== null) {
-            assignedTo = {
-                id: task.assignedTo.id || task.assignedTo._id || null,
-                name: task.assignedTo.name || null,
-                email: task.assignedTo.email || null,
-            };
-        } else if (typeof task.assignedTo === "string") {
-            assignedTo = { id: task.assignedTo, name: null, email: null };
-        }
-    }
-    return { ...task, id: task.id || task._id, assignedTo };
+    const assignedTo = task.assignedTo
+        ? { id: task.assignedTo.id, name: task.assignedTo.name, email: task.assignedTo.email }
+        : null;
+    return { ...task, id: task.id, assignedTo };
 }
 
 export const WorkspaceProvider = ({ children }) => {
@@ -32,24 +23,45 @@ export const WorkspaceProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
     const [taskLoading, setTaskLoading] = useState(false);
 
-    const fetchWorkspaces = useCallback(async () => {
-        if (!token) return;
-        try {
+    // Guards against a slow response from a previous workspace overwriting the current one
+    const taskRequest = useRef(0);
+    const shownWorkspaceId = useRef(null);
+
+    // Pass { silent: true } for background refreshes so the page doesn't flash a loading state
+    const fetchWorkspaces = useCallback(async (options) => {
+        const silent = options?.silent === true;
+        if (!token) {
+            // Logged out: drop the previous user's data so the next login never sees it
+            taskRequest.current += 1;
+            shownWorkspaceId.current = null;
+            setWorkspaces([]);
+            setCurrentWorkspace(null);
+            setTasks([]);
             setLoading(true);
+            return;
+        }
+        try {
+            if (!silent) setLoading(true);
             const res = await getAllWorkspaces();
             const workspaceList = res.data.data || [];
             setWorkspaces(workspaceList);
             if (workspaceList.length > 0) {
                 const savedId = localStorage.getItem("selectedWorkspaceId");
-                const saved = savedId && workspaceList.find((w) => w.id === savedId);
-                setCurrentWorkspace(saved || workspaceList[0]);
+                const next = (savedId && workspaceList.find((w) => w.id === savedId)) || workspaceList[0];
+                // Keep the same object when nothing changed so tasks aren't refetched needlessly
+                setCurrentWorkspace((prev) =>
+                    prev && prev.id === next.id && prev.role === next.role && prev.name === next.name ? prev : next
+                );
             } else {
+                taskRequest.current += 1;
+                shownWorkspaceId.current = null;
                 setCurrentWorkspace(null);
+                setTasks([]);
             }
         } catch (error) {
             console.error("Failed to fetch workspaces", error);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [token]);
 
@@ -57,18 +69,35 @@ export const WorkspaceProvider = ({ children }) => {
         fetchWorkspaces();
     }, [fetchWorkspaces]);
 
+    // Roles and membership can change while the tab is in the background (someone removes or
+    // promotes you), so re-check them whenever the user comes back to the tab.
+    useEffect(() => {
+        if (!token) return;
+        const onFocus = () => fetchWorkspaces({ silent: true });
+        window.addEventListener("focus", onFocus);
+        return () => window.removeEventListener("focus", onFocus);
+    }, [token, fetchWorkspaces]);
+
     const fetchTasksForWorkspace = useCallback(async (workspace) => {
         if (!token || !workspace) return;
+        const requestId = ++taskRequest.current;
+        if (shownWorkspaceId.current !== workspace.id) {
+            // Switching workspace: don't keep showing the previous workspace's tasks while loading
+            shownWorkspaceId.current = workspace.id;
+            setTasks([]);
+        }
         try {
             setTaskLoading(true);
             const res = await getTasks(workspace.id);
+            if (requestId !== taskRequest.current) return;
             const raw = res.data.data || [];
             setTasks(raw.map(normalizeTask));
         } catch (error) {
+            if (requestId !== taskRequest.current) return;
             console.error("Failed to fetch tasks", error);
             setTasks([]);
         } finally {
-            setTaskLoading(false);
+            if (requestId === taskRequest.current) setTaskLoading(false);
         }
     }, [token]);
 
@@ -84,6 +113,11 @@ export const WorkspaceProvider = ({ children }) => {
         setWorkspaces((prev) => [...prev, ws]);
         setCurrentWorkspace(ws);
         localStorage.setItem("selectedWorkspaceId", ws.id);
+    };
+
+    const updateWorkspaceObj = (ws) => {
+        setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, ...ws } : w)));
+        setCurrentWorkspace((prev) => (prev?.id === ws.id ? { ...prev, ...ws } : prev));
     };
 
     useEffect(() => {
@@ -104,6 +138,7 @@ export const WorkspaceProvider = ({ children }) => {
                 taskLoading,
                 refreshTasks,
                 addWorkspaceObj,
+                updateWorkspaceObj,
                 fetchWorkspaces,
             }}
         >

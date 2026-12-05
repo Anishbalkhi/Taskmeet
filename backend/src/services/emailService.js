@@ -1,13 +1,31 @@
-import sgMail from '@sendgrid/mail';
+import nodemailer from 'nodemailer';
 
-if (!process.env.SENDGRID_API_KEY) console.error('Missing SENDGRID_API_KEY');
-if (!process.env.SENDGRID_FROM_EMAIL) console.error('Missing SENDGRID_FROM_EMAIL');
+// Brevo SMTP relay. Login and key come from Brevo > Settings > SMTP & API > SMTP.
+const SMTP_HOST = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
+const SMTP_PORT = Number(process.env.BREVO_SMTP_PORT || 587);
 
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-
+// Must be a sender verified in Brevo (Senders, Domains & Dedicated IPs > Senders)
 const FROM = {
-  email: process.env.SENDGRID_FROM_EMAIL,
-  name: process.env.SENDGRID_FROM_NAME || 'MeetTask',
+  address: process.env.EMAIL_FROM_ADDRESS,
+  name: process.env.EMAIL_FROM_NAME || 'MeetTask',
+};
+
+const missing = ['BREVO_SMTP_LOGIN', 'BREVO_SMTP_KEY', 'EMAIL_FROM_ADDRESS'].filter((k) => !process.env[k]);
+if (missing.length) console.error(`Missing ${missing.join(', ')} — emails will not be sent`);
+
+let transporter = null;
+
+const sendEmail = async ({ to, subject, html, text }) => {
+  if (missing.length) throw new Error(`Email is not configured: set ${missing.join(', ')}`);
+
+  transporter ||= nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: SMTP_PORT === 465, // 587 upgrades to TLS via STARTTLS
+    auth: { user: process.env.BREVO_SMTP_LOGIN, pass: process.env.BREVO_SMTP_KEY },
+  });
+
+  return transporter.sendMail({ from: FROM, to, subject, html, text });
 };
 
 const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -15,9 +33,8 @@ const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
 export const sendVerificationEmail = async (toEmail, token) => {
   const url = `${frontendUrl}/verify-email?token=${token}`;
 
-  await sgMail.send({
+  await sendEmail({
     to: toEmail,
-    from: FROM,
     subject: 'Verify your MeetTask account',
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -41,9 +58,8 @@ export const sendVerificationEmail = async (toEmail, token) => {
 export const sendPasswordResetEmail = async (toEmail, token) => {
   const url = `${frontendUrl}/reset-password?token=${token}`;
 
-  await sgMail.send({
+  await sendEmail({
     to: toEmail,
-    from: FROM,
     subject: 'Reset your MeetTask password',
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -68,9 +84,8 @@ export const sendWorkspaceInviteEmail = async (toEmail, toName, inviterName, wor
   const roleLabel = role === 'manager' ? 'Manager' : role === 'admin' ? 'Admin' : 'Member';
   const loginUrl = `${frontendUrl}/login`;
 
-  await sgMail.send({
+  await sendEmail({
     to: toEmail,
-    from: FROM,
     subject: `You've been invited to join "${workspaceName}" on MeetTask`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">

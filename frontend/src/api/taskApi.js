@@ -15,8 +15,6 @@ export const updateTask = (taskId, data) =>
 export const updateTaskStatus = (taskId, status) => 
     axiosClient.patch(`/tasks/${taskId}/status`, { status });
 
-export const assignTask = (taskId, userId) => 
-    axiosClient.patch(`/tasks/${taskId}/assign`, { userId });
-
 export const deleteTask = (taskId) =>
     axiosClient.delete(`/tasks/${taskId}`);
+

@@ -4,6 +4,7 @@ import { CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import AnimatedBackground from "../components/common/AnimatedBackground";
 import ThemeToggle from "../components/ThemeToggle";
+import { FormAlert } from "../components/common/AuthFields";
 import { verifyEmailApi } from "../api/authApi";
 
 const VerifyEmail = () => {
@@ -60,7 +61,7 @@ const VerifyEmail = () => {
           }}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.2 }}
         >
           <div className="text-center">
             {/* Verifying State */}
@@ -110,9 +111,7 @@ const VerifyEmail = () => {
                 <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
                   Verification failed
                 </h1>
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
+                <FormAlert>{error}</FormAlert>
 
                 <div className="space-y-3">
                   <Link

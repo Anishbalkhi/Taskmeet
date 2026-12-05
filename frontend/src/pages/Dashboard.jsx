@@ -132,7 +132,7 @@ const Dashboard = () => {
             className="bg-white rounded-2xl sm:rounded-3xl shadow-xl p-5 sm:p-8 border border-gray-100 relative overflow-hidden group cursor-pointer hover:shadow-2xl transition-all"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
+            transition={{ delay: 0.05 }}
             onClick={() => navigate('/dashboard/create-workspace')}
           >
             <div className="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">

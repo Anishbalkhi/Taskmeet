@@ -2,10 +2,11 @@ import { useWorkspace } from "../../context/WorkspaceContext";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { Search, ChevronDown, Plus, Check, Settings, User, LogOut, Bell } from "lucide-react";
+import { Search, ChevronDown, Plus, Check, Building2, User, LogOut, Bell } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import ThemeToggle from "../ThemeToggle";
 import { useNotifications } from "../../context/NotificationContext";
+import { avatarColor, initials } from "../tasks/taskMeta";
 
 /* Tiny role badge used inside the workspace dropdown */
 const ROLE_META = {
@@ -30,6 +31,7 @@ const Header = () => {
     const navigate = useNavigate();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isWsOpen, setIsWsOpen] = useState(false);
+    const [query, setQuery] = useState("");
     const profileRef = useRef(null);
     const wsRef = useRef(null);
 
@@ -39,9 +41,23 @@ const Header = () => {
             if (profileRef.current && !profileRef.current.contains(e.target)) setIsProfileOpen(false);
             if (wsRef.current && !wsRef.current.contains(e.target)) setIsWsOpen(false);
         };
+        const handleKey = (e) => {
+            if (e.key === 'Escape') { setIsProfileOpen(false); setIsWsOpen(false); }
+        };
         document.addEventListener('mousedown', handleClick);
-        return () => document.removeEventListener('mousedown', handleClick);
+        document.addEventListener('keydown', handleKey);
+        return () => {
+            document.removeEventListener('mousedown', handleClick);
+            document.removeEventListener('keydown', handleKey);
+        };
     }, []);
+
+    // Header search jumps to Team Tasks, which filters by the ?q= parameter
+    const handleSearch = (e) => {
+        e.preventDefault();
+        const q = query.trim();
+        navigate(q ? `/dashboard/team?q=${encodeURIComponent(q)}` : "/dashboard/team");
+    };
 
     const handleLogout = () => {
         logout();
@@ -74,6 +90,9 @@ const Header = () => {
                 <div className="relative shrink-0" ref={wsRef}>
                     <button
                         onClick={() => setIsWsOpen(!isWsOpen)}
+                        aria-haspopup="menu"
+                        aria-expanded={isWsOpen}
+                        aria-label={`Current workspace: ${currentWorkspace?.name || "none"}. Switch workspace`}
                         className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-colors text-sm font-medium"
                         style={{ color: 'var(--text-secondary)', background: 'transparent' }}
                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
@@ -106,11 +125,8 @@ const Header = () => {
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: -8, scale: 0.97 }}
                                 transition={{ duration: 0.15 }}
-                                className="rounded-xl p-2 z-[9999]"
+                                className="rounded-xl p-2 z-[9999] absolute left-0 top-full mt-2"
                                 style={{
-                                    position: 'fixed',
-                                    top: '58px',
-                                    left: '12px',
                                     width: '260px',
                                     background: 'var(--bg-elevated)',
                                     border: '1px solid var(--border-primary)',
@@ -159,7 +175,7 @@ const Header = () => {
                                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
                                         onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                     >
-                                        <Plus className="w-4 h-4" /> New Workspace
+                                        <Plus className="w-4 h-4" /> New workspace
                                     </button>
                                     <button
                                         onClick={() => { setIsWsOpen(false); navigate("/dashboard/workspace"); }}
@@ -168,7 +184,7 @@ const Header = () => {
                                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
                                         onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                     >
-                                        <Settings className="w-4 h-4" /> Workspace Settings
+                                        <Building2 className="w-4 h-4" /> Workspace settings
                                     </button>
                                 </div>
                             </motion.div>
@@ -177,27 +193,22 @@ const Header = () => {
                 </div>
 
                 {/* Search bar — desktop only */}
-                <div className="relative flex-1 max-w-sm hidden md:block">
+                <form onSubmit={handleSearch} role="search" className="relative flex-1 max-w-sm hidden md:block">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
                     <input
-                        type="text"
-                        placeholder="Search..."
-                        className="w-full text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none transition-all"
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Search tasks… (Enter)"
+                        aria-label="Search tasks in this workspace"
+                        className="w-full text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none transition-colors focus:border-[var(--border-hover)]"
                         style={{
                             background: 'var(--input-bg)',
                             border: '1px solid var(--input-border)',
                             color: 'var(--text-primary)'
                         }}
-                        onFocus={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-hover)';
-                            e.currentTarget.style.background = 'var(--bg-primary)';
-                        }}
-                        onBlur={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--input-border)';
-                            e.currentTarget.style.background = 'var(--input-bg)';
-                        }}
                     />
-                </div>
+                </form>
             </div>
 
             {/* RIGHT: actions */}
@@ -213,6 +224,7 @@ const Header = () => {
                     onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-tertiary)'; }}
                     title="Notifications"
+                    aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
                 >
                     <Bell className="w-5 h-5" />
                     {unreadCount > 0 && (
@@ -226,6 +238,9 @@ const Header = () => {
                 <div className="relative" ref={profileRef}>
                     <button
                         onClick={() => setIsProfileOpen(!isProfileOpen)}
+                        aria-haspopup="menu"
+                        aria-expanded={isProfileOpen}
+                        aria-label="Account menu"
                         className="flex items-center gap-2 p-1.5 rounded-lg transition-colors"
                         style={{ background: 'transparent' }}
                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
@@ -234,11 +249,11 @@ const Header = () => {
                         <div
                             className="w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold"
                             style={{
-                                background: 'linear-gradient(135deg, #7c3aed, #3b82f6)',
+                                background: avatarColor(user?.email || user?.name),
                                 color: '#fff'
                             }}
                         >
-                            {(user?.name || user?.email || 'U').substring(0, 1).toUpperCase()}
+                            {initials(user?.name || user?.email || 'U')}
                         </div>
                     </button>
 
@@ -268,11 +283,11 @@ const Header = () => {
                                     <div
                                         className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
                                         style={{
-                                            background: 'linear-gradient(135deg, #7c3aed, #3b82f6)',
+                                            background: avatarColor(user?.email || user?.name),
                                             color: '#fff'
                                         }}
                                     >
-                                        {(user?.name || user?.email || 'U').substring(0, 1).toUpperCase()}
+                                        {initials(user?.name || user?.email || 'U')}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
@@ -302,7 +317,7 @@ const Header = () => {
                                         onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                     >
                                         <User className="w-4 h-4 shrink-0" />
-                                        <span>Profile & Settings</span>
+                                        <span>Profile & account</span>
                                     </button>
                                     <button
                                         onClick={() => { setIsProfileOpen(false); navigate("/dashboard/workspace"); }}
@@ -311,8 +326,8 @@ const Header = () => {
                                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
                                         onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                     >
-                                        <Settings className="w-4 h-4 shrink-0" />
-                                        <span>Workspace</span>
+                                        <Building2 className="w-4 h-4 shrink-0" />
+                                        <span>Workspace settings</span>
                                     </button>
                                     <div className="my-1 mx-2 h-px" style={{ background: 'var(--border-primary)' }} />
                                     <button

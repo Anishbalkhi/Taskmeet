@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
 import Home from "../pages/Home";
@@ -14,9 +15,21 @@ import Profile from "../pages/Profile";
 import Notifications from "../pages/Notifications";
 import ProtectedRoute from "../components/layout/ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
+import NotFound from "../pages/NotFound";
+
+// New pages start at the top instead of keeping the previous page's scroll position
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
 
 const AppRoutes = () => {
   return (
+    <>
+    <ScrollToTop />
     <Routes>
 
       <Route path="/" element={<Home />} />
@@ -41,7 +54,9 @@ const AppRoutes = () => {
         <Route path="notifications" element={<Notifications />} />
       </Route>
 
+      <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   );
 };
 

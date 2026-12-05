@@ -5,6 +5,7 @@ import { ArrowLeft, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import AnimatedBackground from "../components/common/AnimatedBackground";
 import ThemeToggle from "../components/ThemeToggle";
+import { FormAlert } from "../components/common/AuthFields";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -40,7 +41,7 @@ const ForgotPassword = () => {
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.2 }}
         >
           <Link
             to="/login"
@@ -62,7 +63,7 @@ const ForgotPassword = () => {
           }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
+          transition={{ duration: 0.2, delay: 0.05 }}
         >
           {!submitted ? (
             <>
@@ -79,9 +80,7 @@ const ForgotPassword = () => {
               </div>
 
               {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 shake">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
+                <FormAlert>{error}</FormAlert>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-5">

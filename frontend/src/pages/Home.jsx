@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
-import { CheckCircle, ArrowRight, Users, Calendar, Zap, Target } from "lucide-react";
+import { CheckCircle, ArrowRight, Users, Bell, Target, UserCheck, Crown, Shield, User } from "lucide-react";
 import ThemeToggle from "../components/ThemeToggle";
 
 const Home = () => {
@@ -16,33 +16,33 @@ const Home = () => {
   const features = [
     {
       icon: Target,
-      title: "Task Management",
-      description: "Organize and track your team's work with powerful task management tools."
+      title: "Task tracking",
+      description: "Create tasks with a status, priority and due date. Overdue work is highlighted so nothing slips."
     },
     {
       icon: Users,
-      title: "Team Collaboration",
-      description: "Work together seamlessly with real-time updates and team workspaces."
+      title: "Team workspaces",
+      description: "Give each team its own workspace with owner, admin, manager and member roles."
     },
     {
-      icon: Calendar,
-      title: "Smart Scheduling",
-      description: "Plan and schedule tasks efficiently with intelligent calendar integration."
+      icon: UserCheck,
+      title: "Assign and follow up",
+      description: "Assign tasks to teammates and see who is working on what from one team view."
     },
     {
-      icon: Zap,
-      title: "Smart Notifications",
-      description: "Stay on top of everything with real-time workspace invites and task assignment alerts."
+      icon: Bell,
+      title: "Notifications",
+      description: "Get notified in the app when you are invited to a workspace or assigned a task."
     }
   ];
 
   const benefits = [
-    "Unlimited tasks and projects",
-    "Real-time collaboration",
-    "AI-powered productivity",
-    "Secure cloud storage",
-    "Custom workflows",
-    "Advanced reporting"
+    "Unlimited workspaces and tasks",
+    "Role-based permissions",
+    "Invite teammates by email",
+    "In-app notifications",
+    "Due-soon and overdue highlighting",
+    "Light and dark mode"
   ];
 
   return (
@@ -58,7 +58,7 @@ const Home = () => {
         }}
         initial={{ y: -100 }}
         animate={{ y: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-4">
           <div className="flex justify-between items-center">
@@ -134,7 +134,7 @@ const Home = () => {
                   onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}
                   initial={{ opacity: 0, y: -20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 + 0.3 }}
+                  transition={{ delay: index * 0.03 }}
                 >
                   {item}
                   <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-blue-600 to-purple-600 group-hover:w-full transition-all duration-300"></span>
@@ -150,7 +150,7 @@ const Home = () => {
               className="flex items-center gap-3"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.4 }}
+              transition={{ delay: 0.05 }}
             >
               {token ? (
                 <>
@@ -198,19 +198,13 @@ const Home = () => {
                   >
                     Login
                   </Link>
-                  <Link to="/register">
-                    <motion.button
-                      className="px-5 py-2.5 rounded-lg font-medium transition-all text-sm shadow-lg hover:shadow-xl flex items-center gap-2"
-                      style={{
-                        background: 'linear-gradient(to right, var(--accent-primary), var(--text-primary))',
-                        color: 'var(--text-inverse)'
-                      }}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Get Started
-                      <ArrowRight className="w-4 h-4" />
-                    </motion.button>
+                  <Link
+                    to="/register"
+                    className="px-5 py-2.5 rounded-lg font-medium transition-opacity text-sm shadow-lg hover:opacity-90 flex items-center gap-2"
+                    style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
+                  >
+                    Get Started
+                    <ArrowRight className="w-4 h-4" />
                   </Link>
                 </>
               )}
@@ -254,14 +248,14 @@ const Home = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
+            transition={{ duration: 0.2 }}
           >
-            <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
-              <span className="text-gradient block">The everything app</span>
-              <span className="block" style={{ color: 'var(--text-primary)' }}>for work</span>
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold mb-6 leading-tight">
+              <span className="text-gradient block">Your team's tasks,</span>
+              <span className="block" style={{ color: 'var(--text-primary)' }}>finally in one place</span>
             </h1>
             <p className="text-xl mb-10 max-w-2xl mx-auto slide-up-stagger stagger-delay-2" style={{ color: 'var(--text-secondary)' }}>
-              Plan, track, and manage any project with tasks, docs, goals, and more. All in one place.
+              Create a workspace, invite your team, assign tasks and see what is due, overdue or done at a glance.
             </p>
             <div className="flex items-center justify-center gap-4 flex-wrap slide-up-stagger stagger-delay-3">
               <Link
@@ -286,7 +280,7 @@ const Home = () => {
                 See How It Works
               </a>
             </div>
-            <p className="text-sm mt-6 slide-up-stagger stagger-delay-4" style={{ color: 'var(--text-muted)' }}>Free forever. No credit card required.</p>
+            <p className="text-sm mt-6 slide-up-stagger stagger-delay-4" style={{ color: 'var(--text-tertiary)' }}>Free to use. No credit card required.</p>
           </motion.div>
 
           
@@ -294,7 +288,7 @@ const Home = () => {
             className="mt-16 rounded-lg overflow-hidden shadow-2xl border border-gray-200"
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            transition={{ duration: 0.2, delay: 0.05 }}
           >
             
             <div className="animated-dashboard aspect-video">
@@ -346,10 +340,10 @@ const Home = () => {
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-16">
             <h2 className="text-4xl font-bold text-gray-900 mb-4">
-              Everything you need to stay productive
+              What you can do with MeetTask
             </h2>
             <p className="text-xl text-gray-600">
-              Powerful features to help your team work faster and smarter
+              The essentials for keeping a team's work organised
             </p>
           </div>
 
@@ -361,7 +355,7 @@ const Home = () => {
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
+                transition={{ delay: index * 0.05, duration: 0.2 }}
               >
                 <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mb-4">
                   <feature.icon className="w-6 h-6 text-gray-900" />
@@ -384,10 +378,10 @@ const Home = () => {
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <div>
               <h2 className="text-4xl font-bold text-gray-900 mb-6">
-                Built for teams of all sizes
+                Built for small teams that need clarity
               </h2>
               <p className="text-xl text-gray-600 mb-8">
-                From startups to enterprises, MeetTask scales with your needs and helps you achieve more together.
+                Everyone sees their own tasks, managers see the whole team, and nobody has to ask "who is on this?"
               </p>
               <div className="space-y-4">
                 {benefits.map((benefit, index) => (
@@ -401,7 +395,7 @@ const Home = () => {
               </div>
             </div>
             
-            <div className="team-illustration aspect-square">
+            <div className="team-illustration aspect-square" aria-hidden="true">
               
               <svg className="connection-lines" viewBox="0 0 400 400">
                 <path className="connection-line line-1" d="M 100 120 Q 200 150 300 300" />
@@ -416,9 +410,9 @@ const Home = () => {
               <div className="particle particle-4"></div>
 
               
-              <div className="avatar-circle avatar-1">JD</div>
-              <div className="avatar-circle avatar-2">AS</div>
-              <div className="avatar-circle avatar-3">MK</div>
+              <div className="avatar-circle avatar-1" title="Owner"><Crown className="w-1/2 h-1/2" aria-hidden="true" /></div>
+              <div className="avatar-circle avatar-2" title="Manager"><Shield className="w-1/2 h-1/2" aria-hidden="true" /></div>
+              <div className="avatar-circle avatar-3" title="Member"><User className="w-1/2 h-1/2" aria-hidden="true" /></div>
             </div>
           </div>
         </div>
@@ -434,7 +428,7 @@ const Home = () => {
             Simple, transparent pricing
           </h2>
           <p className="text-xl text-gray-600 mb-12">
-            Start for free. Upgrade when you need more.
+            MeetTask is free while we build out paid features.
           </p>
 
           <div className="grid md:grid-cols-2 gap-8">
@@ -449,15 +443,15 @@ const Home = () => {
               <ul className="space-y-3 mb-8">
                 <li className="flex items-center gap-2 text-gray-700">
                   <CheckCircle className="w-5 h-5 text-green-600" />
-                  Unlimited tasks
+                  Unlimited workspaces and tasks
                 </li>
                 <li className="flex items-center gap-2 text-gray-700">
                   <CheckCircle className="w-5 h-5 text-green-600" />
-                  Up to 5 team members
+                  Invite your whole team
                 </li>
                 <li className="flex items-center gap-2 text-gray-700">
                   <CheckCircle className="w-5 h-5 text-green-600" />
-                  Basic features
+                  Roles, assignments and notifications
                 </li>
               </ul>
               <Link
@@ -470,14 +464,13 @@ const Home = () => {
 
             
             <div className="bg-gray-900 text-white rounded-lg p-8 text-left relative">
-              <div className="absolute top-4 right-4 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-                POPULAR
+              <div className="absolute top-4 right-4 bg-white/15 text-white text-xs font-bold px-3 py-1 rounded-full">
+                COMING SOON
               </div>
               <h3 className="text-2xl font-bold mb-2">Pro</h3>
               <p className="text-gray-300 mb-6">For growing teams and businesses</p>
               <div className="mb-6">
-                <span className="text-5xl font-bold">$12</span>
-                <span className="text-gray-300">/user/month</span>
+                <span className="text-3xl font-bold">Not available yet</span>
               </div>
               <ul className="space-y-3 mb-8">
                 <li className="flex items-center gap-2">
@@ -490,19 +483,19 @@ const Home = () => {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle className="w-5 h-5 text-green-400" />
-                  AI-powered features
+                  Meeting notes to tasks
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle className="w-5 h-5 text-green-400" />
                   Priority support
                 </li>
               </ul>
-              <Link
-                to="/register"
-                className="block w-full bg-white text-gray-900 px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors text-center"
+              <span
+                className="block w-full bg-white/10 text-gray-300 px-6 py-3 rounded-lg font-semibold text-center cursor-default"
+                aria-disabled="true"
               >
-                Start Free Trial
-              </Link>
+                Coming soon
+              </span>
             </div>
           </div>
         </div>
@@ -515,7 +508,7 @@ const Home = () => {
             Ready to get started?
           </h2>
           <p className="text-xl text-gray-600 mb-8">
-            Join thousands of teams already using MeetTask
+            Set up your first workspace in under a minute.
           </p>
           <Link
             to="/register"
@@ -530,7 +523,7 @@ const Home = () => {
       
       <footer className="border-t border-gray-200 py-12 px-6 bg-gray-50">
         <div className="max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-4 gap-8 mb-8">
+          <div className="grid sm:grid-cols-2 gap-8 mb-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center">
@@ -539,7 +532,7 @@ const Home = () => {
                 <span className="text-lg font-bold text-gray-900">MeetTask</span>
               </div>
               <p className="text-gray-600 text-sm">
-                The everything app for work
+                Tasks, teams and notifications in one place
               </p>
             </div>
             <div>
@@ -547,20 +540,7 @@ const Home = () => {
               <ul className="space-y-2">
                 <li><a href="#features" className="text-gray-600 hover:text-gray-900 text-sm">Features</a></li>
                 <li><a href="#pricing" className="text-gray-600 hover:text-gray-900 text-sm">Pricing</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-3 text-sm">Company</h4>
-              <ul className="space-y-2">
-                <li><a href="#" className="text-gray-600 hover:text-gray-900 text-sm">About</a></li>
-                <li><a href="#" className="text-gray-600 hover:text-gray-900 text-sm">Contact</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-3 text-sm">Legal</h4>
-              <ul className="space-y-2">
-                <li><a href="#" className="text-gray-600 hover:text-gray-900 text-sm">Privacy</a></li>
-                <li><a href="#" className="text-gray-600 hover:text-gray-900 text-sm">Terms</a></li>
+                <li><Link to="/login" className="text-gray-600 hover:text-gray-900 text-sm">Sign in</Link></li>
               </ul>
             </div>
           </div>

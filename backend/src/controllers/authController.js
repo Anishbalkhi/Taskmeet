@@ -1,11 +1,30 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { generateToken } from '../utils/tokenGenerator.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/emailService.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
+
+const formatUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  bio: user.bio,
+  roleName: user.roleName,
+  phone: user.phone,
+  location: user.location,
+  website: user.website,
+  isEmailVerified: user.is_email_verified,
+});
+
+const signToken = (email) => jwt.sign(
+  { sub: email },
+  process.env.JWT_SECRET,
+  { expiresIn: process.env.JWT_EXPIRATION || '7d' }
+);
 
 const register = asyncHandler(async (req, res, next) => {
   const errors = validationResult(req);
@@ -49,45 +68,140 @@ const login = asyncHandler(async (req, res, next) => {
   }
 
   const { email, password } = req.body;
+  if (typeof password !== 'string') {
+    return next(new ErrorResponse('Invalid credentials', 401));
+  }
   const user = await User.findOne({ email }).select('+password');
 
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user ||!(await bcrypt.compare(password, user.password))) {
     return next(new ErrorResponse('Invalid credentials', 401));
   }
 
-  const token = jwt.sign(
-    { sub: email },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRATION || '7d' }
-  );
+  if (!user.is_email_verified) {
+    return res.status(403).json({
+      success: false,
+      code: 'EMAIL_NOT_VERIFIED',
+      message: 'Please verify your email before signing in. Check your inbox for the verification link.',
+    });
+  }
 
   res.json({
     success: true,
-    token,
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      isEmailVerified: user.is_email_verified,
-    },
+    token: signToken(user.email),
+    user: formatUser(user),
   });
+});
+
+const resendVerification = asyncHandler(async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return next(new ErrorResponse(errors.array()[0].msg, 400));
+  }
+
+  const user = await User.findOne({ email: req.body.email });
+  if (user && !user.is_email_verified) {
+    user.email_verification_token = generateToken();
+    user.email_verification_expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+
+    sendVerificationEmail(user.email, user.email_verification_token).catch(err =>
+      console.error(`Email failed: ${err.message}`)
+    );
+  }
+
+  res.json({
+    success: true,
+    message: 'If the account exists and is unverified, a new verification link has been sent.',
+  });
+});
+
+let auth0Jwks = null;
+
+// Exchanges an Auth0 ID token for a MeetTask JWT so Auth0 users go through the same API auth as everyone else.
+const auth0Login = asyncHandler(async (req, res, next) => {
+  const { idToken } = req.body;
+  const domain = process.env.AUTH0_DOMAIN;
+  const clientId = process.env.AUTH0_CLIENT_ID;
+
+  if (!domain || !clientId) {
+    return next(new ErrorResponse('Auth0 login is not configured on the server', 500));
+  }
+  if (!idToken) {
+    return next(new ErrorResponse('ID token is required', 400));
+  }
+
+  auth0Jwks ||= createRemoteJWKSet(new URL(`https://${domain}/.well-known/jwks.json`));
+
+  let claims;
+  try {
+    ({ payload: claims } = await jwtVerify(idToken, auth0Jwks, {
+      issuer: `https://${domain}/`,
+      audience: clientId,
+    }));
+  } catch {
+    return next(new ErrorResponse('Invalid Auth0 token', 401));
+  }
+
+  if (!claims.email) {
+    return next(new ErrorResponse('Your Auth0 account has no email address', 400));
+  }
+  if (!claims.email_verified) {
+    return res.status(403).json({
+      success: false,
+      code: 'EMAIL_NOT_VERIFIED',
+      message: 'Please verify your email using the link Auth0 sent you, then sign in again.',
+    });
+  }
+
+  const email = claims.email.toLowerCase();
+  let user = await User.findOne({ email });
+  if (!user) {
+    user = await User.create({
+      name: claims.name || email.split('@')[0],
+      email,
+      password: await bcrypt.hash(generateToken(), 10),
+      is_email_verified: true,
+    });
+  } else if (!user.is_email_verified) {
+    // Nobody ever proved they own this email with the existing password, so it may have been
+    // set by someone else. Discard it (and any pending tokens) before trusting the account.
+    user.password = await bcrypt.hash(generateToken(), 10);
+    user.email_verification_token = undefined;
+    user.email_verification_expires = undefined;
+    user.reset_password_token = undefined;
+    user.reset_password_expires = undefined;
+    user.is_email_verified = true;
+    await user.save();
+  }
+
+  res.json({ success: true, token: signToken(user.email), user: formatUser(user) });
 });
 
 const verifyEmail = asyncHandler(async (req, res, next) => {
   const { token } = req.query;
 
-  const user = await User.findOne({
-    email_verification_token: token,
-    email_verification_expires: { $gt: Date.now() },
-  });
+  // Must be a plain string: ?token[$ne]=x would otherwise reach the query as an operator and match any pending account
+  if (typeof token !== 'string' || !token) {
+    return next(new ErrorResponse('Invalid or expired verification token', 400));
+  }
+
+  const user = await User.findOne({ email_verification_token: token });
 
   if (!user) {
     return next(new ErrorResponse('Invalid or expired verification token', 400));
   }
 
+  // Opening the same link again (double click, mail scanner) is a success, not a failure.
+  // The token is kept until it expires so that second visit can still be recognised.
+  if (user.is_email_verified) {
+    return res.json({ success: true, message: 'Email already verified' });
+  }
+
+  if (!user.email_verification_expires || user.email_verification_expires.getTime() <= Date.now()) {
+    return next(new ErrorResponse('Invalid or expired verification token', 400));
+  }
+
   user.is_email_verified = true;
-  user.email_verification_token = undefined;
-  user.email_verification_expires = undefined;
   await user.save();
 
   res.json({ success: true, message: 'Email verified successfully' });
@@ -127,6 +241,11 @@ const resetPassword = asyncHandler(async (req, res, next) => {
 
   const { token, password } = req.body;
 
+  // Must be plain strings: a token like { "$ne": "" } would otherwise match any user with an active reset request
+  if (typeof token !== 'string' || typeof password !== 'string') {
+    return next(new ErrorResponse('Invalid or expired reset token', 400));
+  }
+
   const user = await User.findOne({
     reset_password_token: token,
     reset_password_expires: { $gt: Date.now() },
@@ -137,58 +256,45 @@ const resetPassword = asyncHandler(async (req, res, next) => {
   }
 
   user.password = await bcrypt.hash(password, 10);
+  user.password_changed_at = new Date(); // signs out every session opened with the old password
   user.reset_password_token = undefined;
   user.reset_password_expires = undefined;
+  // Using the emailed reset link proves they own the address, so no separate verification is needed
+  user.is_email_verified = true;
+  user.email_verification_token = undefined;
+  user.email_verification_expires = undefined;
   await user.save();
 
   res.json({ success: true, message: 'Password reset successfully' });
 });
 
 const getCurrentUser = asyncHandler(async (req, res) => {
-  res.json({
-    success: true,
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      isEmailVerified: req.user.is_email_verified,
-    },
-  });
+  res.json({ success: true, user: formatUser(req.user) });
 });
 
-const updateProfile = asyncHandler(async (req, res) => {
-  const { name, bio, roleName, phone, location, website } = req.body;
-
+const updateProfile = asyncHandler(async (req, res, next) => {
+  const allowed = ['name', 'bio', 'roleName', 'phone', 'location', 'website'];
   const updates = {};
-  if (name !== undefined) updates.name = name.trim();
-  if (bio !== undefined) updates.bio = bio;
-  if (roleName !== undefined) updates.roleName = roleName;
-  if (phone !== undefined) updates.phone = phone;
-  if (location !== undefined) updates.location = location;
-  if (website !== undefined) updates.website = website;
+  for (const field of allowed) {
+    if (req.body[field] === undefined) continue;
+    if (typeof req.body[field] !== 'string') {
+      return next(new ErrorResponse(`${field} must be text`, 400));
+    }
+    updates[field] = req.body[field].trim();
+  }
+  if (updates.name === '') {
+    return next(new ErrorResponse('Name cannot be empty', 400));
+  }
 
   const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true, runValidators: true });
 
-  res.json({
-    success: true,
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      bio: user.bio,
-      roleName: user.roleName,
-      phone: user.phone,
-      location: user.location,
-      website: user.website,
-      isEmailVerified: user.is_email_verified,
-    },
-  });
+  res.json({ success: true, user: formatUser(user) });
 });
 
 const changePassword = asyncHandler(async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
 
-  if (!currentPassword || !newPassword) {
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) {
     return next(new ErrorResponse('Current and new password are required', 400));
   }
   if (newPassword.length < 8) {
@@ -198,13 +304,16 @@ const changePassword = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user._id).select('+password');
   const isMatch = await bcrypt.compare(currentPassword, user.password);
   if (!isMatch) {
-    return next(new ErrorResponse('Current password is incorrect', 401));
+    // 400, not 401: the frontend treats any 401 as an expired session and logs out
+    return next(new ErrorResponse('Current password is incorrect', 400));
   }
 
   user.password = await bcrypt.hash(newPassword, 10);
+  user.password_changed_at = new Date(); // signs out every other session
   await user.save();
 
-  res.json({ success: true, message: 'Password updated successfully' });
+  // A fresh token so the device that changed the password stays signed in
+  res.json({ success: true, message: 'Password updated successfully', token: signToken(user.email) });
 });
 
-export { register, login, verifyEmail, forgotPassword, resetPassword, getCurrentUser, updateProfile, changePassword };
+export { register, login, resendVerification, auth0Login, verifyEmail, forgotPassword, resetPassword, getCurrentUser, updateProfile, changePassword };

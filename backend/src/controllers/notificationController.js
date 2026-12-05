@@ -48,8 +48,23 @@ export const acceptInvite = asyncHandler(async (req, res, next) => {
   if (!workspace) return next(new ErrorResponse('Workspace no longer exists', 404));
 
   const alreadyMember = workspace.members.some(m => String(m.user) === String(req.user._id));
+  const role = notif.inviteRole || 'member';
+
+  // The invite is only good while the person who sent it could still send it today
+  const inviter = workspace.members.find(m => String(m.user) === String(notif.invitedBy));
+  const inviterCanStillInvite = !!inviter && (
+    ['owner', 'admin'].includes(inviter.role) ||
+    (inviter.role === 'manager' && role !== 'admin')
+  );
+  if (!alreadyMember && !inviterCanStillInvite) {
+    notif.inviteStatus = 'declined';
+    notif.read = true;
+    await notif.save();
+    return next(new ErrorResponse('This invitation is no longer valid. Ask a workspace admin to invite you again.', 400));
+  }
+
   if (!alreadyMember) {
-    workspace.members.push({ user: req.user._id, role: notif.inviteRole || 'member' });
+    workspace.members.push({ user: req.user._id, role });
     await workspace.save();
   }
 
@@ -78,17 +93,15 @@ export const declineInvite = asyncHandler(async (req, res, next) => {
 
 function formatNotification(n) {
   return {
-    id: n._id?.toString(),
+    id: n._id.toString(),
     type: n.type,
     read: n.read,
     message: n.message,
     inviteStatus: n.inviteStatus,
     inviteRole: n.inviteRole,
-    task: n.task ? { id: n.task._id?.toString(), title: n.task.title } : null,
-    workspace: n.workspace ? { id: n.workspace._id?.toString(), name: n.workspace.name } : null,
-    invitedBy: n.invitedBy
-      ? { id: n.invitedBy._id?.toString(), name: n.invitedBy.name, email: n.invitedBy.email }
-      : null,
+    task: n.task ? { id: n.task._id.toString(), title: n.task.title } : null,
+    workspace: n.workspace ? { id: n.workspace._id.toString(), name: n.workspace.name } : null,
+    invitedBy: n.invitedBy ? { id: n.invitedBy._id.toString(), name: n.invitedBy.name, email: n.invitedBy.email } : null,
     created_at: n.created_at,
   };
 }

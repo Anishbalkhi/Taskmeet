@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
     unique: true,
     lowercase: true,
     match: [
-      /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+      /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
       'Please add a valid email'
     ]
   },
@@ -22,10 +22,6 @@ const userSchema = new mongoose.Schema({
     minlength: 6,
     select: false
   },
-  google_id: {
-    type: String,
-    default: null
-  },
   is_email_verified: {
     type: Boolean,
     default: false
@@ -34,16 +30,14 @@ const userSchema = new mongoose.Schema({
   email_verification_expires: Date,
   reset_password_token: String,
   reset_password_expires: Date,
-  roles: {
-    type: String,
-    enum: ['USER', 'ADMIN'],
-    default: 'USER'
-  },
+  // Login tokens issued before this moment are rejected (see authMiddleware)
+  password_changed_at: Date,
   bio: { type: String, default: '' },
   roleName: { type: String, default: '' },
   phone: { type: String, default: '' },
   location: { type: String, default: '' },
-  website: { type: String, default: '' }
+  website: { type: String, default: '' },
+ 
 }, {
   timestamps: {
     createdAt: 'created_at',

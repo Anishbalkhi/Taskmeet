@@ -11,10 +11,16 @@ export const NotificationProvider = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const fetchNotifications = useCallback(async () => {
-    if (!token) return;
+  // Pass { silent: true } for background refreshes so the list isn't replaced by a spinner
+  const fetchNotifications = useCallback(async (options) => {
+    const silent = options?.silent === true;
+    if (!token) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await getNotifications();
       setNotifications(res.data.data || []);
       setUnreadCount(res.data.unreadCount || 0);
@@ -27,7 +33,7 @@ export const NotificationProvider = ({ children }) => {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
+    const interval = setInterval(() => fetchNotifications({ silent: true }), 30000);
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 

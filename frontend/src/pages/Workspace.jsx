@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
-import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Crown, Shield, User, Loader2, AlertCircle, CheckCircle2, ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Crown, Shield, User, Loader2, ChevronDown, Building2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
-import { getWorkspaceMembers, inviteMember, removeMember } from "../api/workspaceApi";
-import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "../context/AuthContext";
+import { getWorkspaceMembers, inviteMember, removeMember, updateWorkspace } from "../api/workspaceApi";
+import { motion } from "framer-motion";
 import usePermission from "../hooks/usePermission";
+import { useRole } from "../context/RoleContext";
+import { useFeedback } from "../components/common/Feedback";
+import { avatarColor, initials } from "../components/tasks/taskMeta";
 
 /* ── Role badge helper ─────────────────────────────────────── */
 const ROLE_STYLES = {
@@ -25,46 +29,19 @@ function RoleBadge({ role }) {
     );
 }
 
-/* ── Toast component ─────────────────────────────────────────── */
-function Toast({ type, message, onClose }) {
-    useEffect(() => {
-        const t = setTimeout(onClose, 4000);
-        return () => clearTimeout(t);
-    }, [onClose]);
-
-    const isSuccess = type === "success";
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: -16, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.95 }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg border ${isSuccess
-                ? "bg-green-50 border-green-200 text-green-800"
-                : "bg-red-50 border-red-200 text-red-800"
-                } max-w-md`}
-        >
-            {isSuccess
-                ? <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-                : <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-            }
-            <p className="text-sm font-medium flex-1">{message}</p>
-            <button onClick={onClose} className="ml-2 text-current opacity-50 hover:opacity-100">
-                <X className="w-4 h-4" />
-            </button>
-        </motion.div>
-    );
-}
-
 /* ── Main component ─────────────────────────────────────────── */
 const WorkspaceSettings = () => {
-    const { currentWorkspace } = useWorkspace();
-    const canManage = usePermission("removeUser");   // only ADMIN
+    const { currentWorkspace, updateWorkspaceObj, refreshTasks } = useWorkspace();
+    const { user } = useAuth();
+    const canManage = usePermission("removeMember");       // owners and admins
+    const canInvite = usePermission("inviteMembers");      // owners, admins and managers
+    const canEditWorkspace = usePermission("manageWorkspace");
+    const { isManager } = useRole();
+    const { toast, confirm } = useFeedback();
     const [members, setMembers] = useState([]);
     const [loadingMembers, setLoadingMembers] = useState(false);
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [copied, setCopied] = useState(false);
     const [activeTab, setActiveTab] = useState("members");
-    const navigate = useNavigate();
 
     // Invite form state
     const [inviteEmail, setInviteEmail] = useState("");
@@ -72,13 +49,37 @@ const WorkspaceSettings = () => {
     const [inviteLoading, setInviteLoading] = useState(false);
     const [removingId, setRemovingId] = useState(null);
 
-    // Notifications
-    const [toast, setToast] = useState(null);
-    const showToast = (type, message) => setToast({ type, message });
+    const [workspaceName, setWorkspaceName] = useState(currentWorkspace?.name || "");
+    const [savingName, setSavingName] = useState(false);
+
+    const showToast = (type, message) => toast(message, type);
 
     useEffect(() => {
         if (currentWorkspace) fetchMembers();
-    }, [currentWorkspace]);
+        setWorkspaceName(currentWorkspace?.name || "");
+    }, [currentWorkspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Members have no Invite tab; fall back to Members if it disappears (e.g. after switching workspace)
+    useEffect(() => {
+        if (activeTab === "invite" && !canInvite) setActiveTab("members");
+    }, [activeTab, canInvite]);
+
+    const handleSaveName = async (e) => {
+        e.preventDefault();
+        const name = workspaceName.trim();
+        if (!name) return showToast("error", "Workspace name can't be empty");
+        if (name === currentWorkspace.name) return showToast("info", "No changes to save");
+        setSavingName(true);
+        try {
+            const res = await updateWorkspace(currentWorkspace.id, { name });
+            updateWorkspaceObj(res.data.data);
+            showToast("success", "Workspace renamed");
+        } catch (err) {
+            showToast("error", err.response?.data?.message || "Could not rename the workspace");
+        } finally {
+            setSavingName(false);
+        }
+    };
 
     const fetchMembers = async () => {
         try {
@@ -111,11 +112,19 @@ const WorkspaceSettings = () => {
     };
 
     const handleRemoveMember = async (memberId, memberName) => {
-        if (!window.confirm(`Remove ${memberName} from this workspace?`)) return;
+        const ok = await confirm({
+            title: `Remove ${memberName}?`,
+            message: "They will lose access to this workspace and its tasks. You can invite them again later.",
+            confirmLabel: "Remove",
+            danger: true,
+        });
+        if (!ok) return;
         setRemovingId(memberId);
         try {
             await removeMember(currentWorkspace.id, memberId);
             setMembers(prev => prev.filter(m => m.id !== memberId));
+            updateWorkspaceObj({ id: currentWorkspace.id, memberCount: Math.max(0, (currentWorkspace.memberCount || 1) - 1) });
+            refreshTasks(); // their tasks are now unassigned
             showToast("success", `${memberName} has been removed`);
         } catch (err) {
             showToast("error", err.response?.data?.message || "Failed to remove member");
@@ -124,24 +133,26 @@ const WorkspaceSettings = () => {
         }
     };
 
-    const handleCopyLink = () => {
-        navigator.clipboard.writeText(window.location.origin + "/login");
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleDeleteWorkspace = async () => {
-        if (!showDeleteConfirm) { setShowDeleteConfirm(true); return; }
-        alert("Workspace deleted! (coming soon)");
-        navigate("/dashboard");
+    const handleCopyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.origin + "/register");
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            showToast("error", "Couldn't copy automatically. Select the link and copy it manually.");
+        }
     };
 
     if (!currentWorkspace) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <div className="text-center bg-white border border-gray-200 rounded-lg p-12 shadow-sm">
-                    <SettingsIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                    <p className="text-gray-600">Select a workspace first.</p>
+            <div className="flex items-center justify-center px-4 py-20">
+                <div className="text-center bg-white border border-gray-200 rounded-xl p-10 shadow-sm max-w-sm">
+                    <Building2 className="w-10 h-10 text-gray-400 mx-auto mb-4" />
+                    <p className="font-semibold text-gray-900 mb-1">No workspace selected</p>
+                    <p className="text-sm text-gray-600 mb-5">Create a workspace, or pick one from the switcher at the top.</p>
+                    <Link to="/dashboard/create-workspace" className="inline-flex px-4 py-2 rounded-lg text-sm font-semibold" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                        Create a workspace
+                    </Link>
                 </div>
             </div>
         );
@@ -149,40 +160,27 @@ const WorkspaceSettings = () => {
 
     const tabs = [
         { id: "members", label: "Members", icon: Users },
-        { id: "invite", label: "Invite", icon: UserPlus },
-        { id: "general", label: "Settings", icon: SettingsIcon },
+        ...(canInvite ? [{ id: "invite", label: "Invite", icon: UserPlus }] : []),
+        { id: "general", label: "General", icon: SettingsIcon },
     ];
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div>
+            <div className="max-w-4xl mx-auto p-4 sm:p-6">
 
-            {/* Toast */}
-            <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
-                <AnimatePresence>
-                    {toast && (
-                        <Toast
-                            key={toast.message}
-                            type={toast.type}
-                            message={toast.message}
-                            onClose={() => setToast(null)}
-                        />
-                    )}
-                </AnimatePresence>
-            </div>
-
-            <div className="max-w-4xl mx-auto p-6">
-
-                <motion.div className="mb-8" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+                <motion.div className="mb-8" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
                     <h1 className="text-3xl font-bold text-gray-900 mb-1">{currentWorkspace.name}</h1>
                     <p className="text-gray-500 text-sm">Workspace settings & team management</p>
                 </motion.div>
 
                 {/* Tabs */}
                 <div className="border-b border-gray-200 mb-8">
-                    <div className="flex gap-6">
+                    <div className="flex gap-6" role="tablist" aria-label="Workspace settings sections">
                         {tabs.map((tab) => (
                             <button
                                 key={tab.id}
+                                role="tab"
+                                aria-selected={activeTab === tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className={`pb-4 px-1 border-b-2 font-medium transition-colors flex items-center gap-2 text-sm ${activeTab === tab.id
                                     ? "border-gray-900 text-gray-900"
@@ -196,12 +194,12 @@ const WorkspaceSettings = () => {
                     </div>
                 </div>
 
-                <AnimatePresence mode="wait">
+                <>
                     {/* ─── MEMBERS TAB ─── */}
                     {activeTab === "members" && (
                         <motion.div
                             key="members"
-                            initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }}
+                            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
                         >
                             <div className="bg-white border border-gray-200 rounded-xl shadow-sm">
                                 <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
@@ -209,7 +207,7 @@ const WorkspaceSettings = () => {
                                         <h2 className="text-lg font-semibold text-gray-900">Team Members</h2>
                                         <p className="text-sm text-gray-500 mt-0.5">{members.length} {members.length === 1 ? "member" : "members"}</p>
                                     </div>
-                                    {canManage && (
+                                    {canInvite && (
                                         <button
                                             onClick={() => setActiveTab("invite")}
                                             className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors"
@@ -233,19 +231,20 @@ const WorkspaceSettings = () => {
                                 ) : (
                                     <div className="divide-y divide-gray-50">
                                         {members.map((member, i) => {
-                                            const initial = (member.name || member.email || "?")[0].toUpperCase();
                                             const isOwner = member.role === "owner";
+                                            const isSelf = String(member.id) === String(user?.id || "");
+                                            // Mirrors removeMember in workspaceController.js: nobody removes the owner
+                                            // or themselves, and only the owner can remove an admin
+                                            const canRemove = canManage && !isOwner && !isSelf &&
+                                                (member.role !== "admin" || currentWorkspace.role === "owner");
                                             return (
                                                 <motion.div
                                                     key={member.id || i}
                                                     className="flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors group"
-                                                    initial={{ opacity: 0, y: 8 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ delay: i * 0.04 }}
                                                 >
                                                     <div className="flex items-center gap-4">
-                                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-white font-semibold text-sm">
-                                                            {initial}
+                                                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm" style={{ background: avatarColor(member.email || member.name) }}>
+                                                            {initials(member.name || member.email)}
                                                         </div>
                                                         <div>
                                                             <p className="font-medium text-gray-900">{member.name || member.email}</p>
@@ -254,12 +253,13 @@ const WorkspaceSettings = () => {
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <RoleBadge role={member.role} />
-                                                        {canManage && !isOwner && (
+                                                        {canRemove && (
                                                             <button
                                                                 onClick={() => handleRemoveMember(member.id, member.name || member.email)}
                                                                 disabled={removingId === member.id}
-                                                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all disabled:opacity-50"
+                                                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
                                                                 title="Remove member"
+                                                                aria-label={`Remove ${member.name || member.email} from workspace`}
                                                             >
                                                                 {removingId === member.id
                                                                     ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -281,7 +281,7 @@ const WorkspaceSettings = () => {
                     {activeTab === "invite" && (
                         <motion.div
                             key="invite"
-                            initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }}
+                            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
                             className="space-y-6"
                         >
                             {/* Invite by email form */}
@@ -298,8 +298,9 @@ const WorkspaceSettings = () => {
 
                                 <form onSubmit={handleInvite} className="space-y-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
+                                        <label htmlFor="invite-email" className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
                                         <input
+                                            id="invite-email"
                                             type="email"
                                             required
                                             value={inviteEmail}
@@ -310,16 +311,17 @@ const WorkspaceSettings = () => {
                                     </div>
 
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
+                                        <label htmlFor="invite-role" className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
                                         <div className="relative">
                                             <select
+                                                id="invite-role"
                                                 value={inviteRole}
                                                 onChange={e => setInviteRole(e.target.value)}
                                                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all appearance-none pr-10 cursor-pointer"
                                             >
                                                 <option value="member">Member — can view and accept tasks</option>
                                                 <option value="manager">Manager — can create & assign tasks</option>
-                                                <option value="admin">Admin — full workspace access</option>
+                                                {!isManager && <option value="admin">Admin — full workspace access</option>}
                                             </select>
                                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                                         </div>
@@ -353,8 +355,8 @@ const WorkspaceSettings = () => {
                                         <Link2 className="w-5 h-5 text-gray-600" />
                                     </div>
                                     <div>
-                                        <h3 className="font-semibold text-gray-900">Share Login Link</h3>
-                                        <p className="text-sm text-gray-500">Copy the app link to share with your team</p>
+                                        <h3 className="font-semibold text-gray-900">Share sign-up link</h3>
+                                        <p className="text-sm text-gray-500">Teammates without an account sign up here, then you invite them by email</p>
                                     </div>
                                 </div>
 
@@ -362,7 +364,8 @@ const WorkspaceSettings = () => {
                                     <input
                                         type="text"
                                         readOnly
-                                        value={window.location.origin + "/login"}
+                                        value={window.location.origin + "/register"}
+                                        aria-label="Sign-up link"
                                         onClick={e => e.target.select()}
                                         className="flex-1 bg-transparent text-gray-700 font-mono text-sm focus:outline-none min-w-0 truncate"
                                     />
@@ -377,7 +380,7 @@ const WorkspaceSettings = () => {
                                     </button>
                                 </div>
                                 <p className="text-xs text-gray-400 mt-2">
-                                    The person must register with the same email you invite them with.
+                                    Invitations only work for people who already have a MeetTask account with that email.
                                 </p>
                             </div>
                         </motion.div>
@@ -387,67 +390,56 @@ const WorkspaceSettings = () => {
                     {activeTab === "general" && (
                         <motion.div
                             key="general"
-                            initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }}
+                            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
                             className="space-y-6"
                         >
                             <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
                                 <h2 className="text-lg font-semibold text-gray-900 mb-6">Workspace Information</h2>
-                                <form onSubmit={e => { e.preventDefault(); showToast("success", "Saved!"); }} className="space-y-4">
+                                <form onSubmit={handleSaveName} className="space-y-4">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Workspace Name</label>
+                                        <label htmlFor="workspace-name" className="block text-sm font-medium text-gray-700 mb-1.5">Workspace name</label>
                                         <input
+                                            id="workspace-name"
                                             type="text"
-                                            defaultValue={currentWorkspace.name}
-                                            className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+                                            value={workspaceName}
+                                            onChange={(e) => setWorkspaceName(e.target.value)}
+                                            readOnly={!canEditWorkspace}
+                                            maxLength={80}
+                                            className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent read-only:opacity-70"
                                         />
+                                        {!canEditWorkspace && (
+                                            <p className="text-xs text-gray-500 mt-1.5">Only owners and admins can rename the workspace.</p>
+                                        )}
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Workspace ID</label>
+                                        <label htmlFor="workspace-id" className="block text-sm font-medium text-gray-700 mb-1.5">Workspace ID</label>
                                         <input
+                                            id="workspace-id"
                                             type="text"
                                             value={currentWorkspace.id}
                                             readOnly
                                             className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-500 font-mono text-sm cursor-not-allowed"
                                         />
                                     </div>
-                                    <div className="flex justify-end pt-2">
-                                        <button type="submit" className="px-6 py-2.5 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors">
-                                            Save Changes
-                                        </button>
-                                    </div>
+                                    {canEditWorkspace && (
+                                        <div className="flex justify-end pt-2">
+                                            <button
+                                                type="submit"
+                                                disabled={savingName || !workspaceName.trim() || workspaceName.trim() === currentWorkspace.name}
+                                                className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                                                style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}
+                                            >
+                                                {savingName && <Loader2 className="w-4 h-4 animate-spin" />}
+                                                {savingName ? "Saving…" : "Save changes"}
+                                            </button>
+                                        </div>
+                                    )}
                                 </form>
                             </div>
 
-                            {canManage && (
-                                <div className="bg-white border border-red-200 rounded-xl shadow-sm p-6">
-                                    <h2 className="text-lg font-semibold text-red-600 mb-4">Danger Zone</h2>
-                                    <div className="bg-red-50 border border-red-100 rounded-lg p-4 flex items-start justify-between gap-4">
-                                        <div>
-                                            <p className="font-medium text-gray-900">Delete Workspace</p>
-                                            <p className="text-sm text-gray-600 mt-0.5">Permanently removes all tasks and data. Cannot be undone.</p>
-                                        </div>
-                                        <div className="flex items-center gap-2 flex-shrink-0">
-                                            {showDeleteConfirm && (
-                                                <button onClick={() => setShowDeleteConfirm(false)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                                                    Cancel
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={handleDeleteWorkspace}
-                                                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${showDeleteConfirm
-                                                    ? "bg-red-600 text-white hover:bg-red-700"
-                                                    : "bg-white text-red-600 border border-red-300 hover:bg-red-50"
-                                                    }`}
-                                            >
-                                                {showDeleteConfirm ? "Confirm Delete" : "Delete Workspace"}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
                         </motion.div>
                     )}
-                </AnimatePresence>
+                </>
             </div>
         </div>
     );

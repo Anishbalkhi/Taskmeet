@@ -1,12 +1,14 @@
 import Workspace from '../models/Workspace.js';
 import User from '../models/User.js';
+import Notification from '../models/Notification.js';
+import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { sendWorkspaceInviteEmail } from '../services/emailService.js';
 
 export const createWorkspace = asyncHandler(async (req, res, next) => {
   const { name, description } = req.body;
-  if (!name || !name.trim()) {
+  if (typeof name !== 'string' || !name.trim()) {
     return next(new ErrorResponse('Workspace name is required', 400));
   }
 
@@ -24,12 +26,10 @@ export const createWorkspace = asyncHandler(async (req, res, next) => {
 });
 
 export const getAllWorkspaces = asyncHandler(async (req, res) => {
-  const workspaces = await Workspace.find({
-    'members.user': req.user._id,
-  }).populate('members.user', 'name email');
+  const workspaces = await Workspace.find({ 'members.user': req.user._id });
 
   const result = workspaces.map(ws => {
-    const member = ws.members.find(m => String(m.user._id) === String(req.user._id));
+    const member = ws.members.find(m => String(m.user) === String(req.user._id));
     return {
       id: ws._id,
       name: ws.name,
@@ -47,10 +47,11 @@ export const getWorkspaceMembers = asyncHandler(async (req, res, next) => {
   const workspace = await Workspace.findById(req.params.id).populate('members.user', 'name email');
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
 
-  const isMember = workspace.members.some(m => String(m.user._id) === String(req.user._id));
+  // m.user is null when a member's account has been deleted
+  const isMember = workspace.members.some(m => m.user && String(m.user._id) === String(req.user._id));
   if (!isMember) return next(new ErrorResponse('Not a member of this workspace', 403));
 
-  const members = workspace.members.map(m => ({
+  const members = workspace.members.filter(m => m.user).map(m => ({
     id: m.user._id,
     name: m.user.name,
     email: m.user.email,
@@ -62,7 +63,8 @@ export const getWorkspaceMembers = asyncHandler(async (req, res, next) => {
 });
 
 export const inviteMember = asyncHandler(async (req, res, next) => {
-  const { email, role: inviteRole } = req.body;
+  const { role: inviteRole } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
   if (!email) return next(new ErrorResponse('Email is required', 400));
 
   const allowed = ['member', 'manager', 'admin'];
@@ -72,8 +74,11 @@ export const inviteMember = asyncHandler(async (req, res, next) => {
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
 
   const requester = workspace.members.find(m => String(m.user) === String(req.user._id));
-  if (!requester || !['owner', 'admin'].includes(requester.role)) {
+  if (!requester || !['owner', 'admin', 'manager'].includes(requester.role)) {
     return next(new ErrorResponse('Not authorized to invite members', 403));
+  }
+  if (memberRole === 'admin' && requester.role === 'manager') {
+    return next(new ErrorResponse('Only owners and admins can invite admins', 403));
   }
 
   const invitee = await User.findOne({ email: email.toLowerCase() });
@@ -81,8 +86,6 @@ export const inviteMember = asyncHandler(async (req, res, next) => {
 
   const alreadyMember = workspace.members.some(m => String(m.user) === String(invitee._id));
   if (alreadyMember) return next(new ErrorResponse('User is already a member', 400));
-
-  const Notification = (await import('../models/Notification.js')).default;
 
   const existingInvite = await Notification.findOne({
     recipient: invitee._id,
@@ -116,6 +119,28 @@ export const inviteMember = asyncHandler(async (req, res, next) => {
   });
 });
 
+export const updateWorkspace = asyncHandler(async (req, res, next) => {
+  const workspace = await Workspace.findById(req.params.id);
+  if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
+
+  const requester = workspace.members.find(m => String(m.user) === String(req.user._id));
+  if (!requester || !['owner', 'admin'].includes(requester.role)) {
+    return next(new ErrorResponse('Not authorized to update this workspace', 403));
+  }
+
+  const { name, description } = req.body;
+  if (name !== undefined) {
+    if (typeof name !== 'string' || !name.trim()) {
+      return next(new ErrorResponse('Workspace name is required', 400));
+    }
+    workspace.name = name.trim();
+  }
+  if (description !== undefined) workspace.description = String(description);
+  await workspace.save();
+
+  res.json({ success: true, data: formatWorkspace(workspace, req.user._id) });
+});
+
 export const removeMember = asyncHandler(async (req, res, next) => {
   const workspace = await Workspace.findById(req.params.id);
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
@@ -131,9 +156,18 @@ export const removeMember = asyncHandler(async (req, res, next) => {
   if (target.role === 'owner') {
     return next(new ErrorResponse('Cannot remove the workspace owner', 400));
   }
+  if (String(target.user) === String(req.user._id)) {
+    return next(new ErrorResponse('You cannot remove yourself from the workspace', 400));
+  }
+  if (target.role === 'admin' && requester.role !== 'owner') {
+    return next(new ErrorResponse('Only the workspace owner can remove an admin', 403));
+  }
 
-  workspace.members = workspace.members.filter(m => String(m.user) !== String(req.params.memberId));
+  workspace.members = workspace.members.filter(m => String(m.user) !== String(target.user));
   await workspace.save();
+
+  // Their tasks stay in the workspace but go back to unassigned
+  await Task.updateMany({ workspace: workspace._id, assignedTo: target.user }, { assignedTo: null });
 
   res.json({ success: true, message: 'Member removed' });
 });
@@ -146,7 +180,6 @@ function formatWorkspace(ws, userId) {
     description: ws.description,
     role: member?.role || 'owner',
     memberCount: ws.members.length,
-    meetingCount: 0,
     created_at: ws.created_at,
   };
 }

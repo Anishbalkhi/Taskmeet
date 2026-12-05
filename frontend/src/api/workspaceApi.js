@@ -14,3 +14,6 @@ export const inviteMember = (workspaceId, email, role = "member") =>
 
 export const removeMember = (workspaceId, memberId) =>
     axiosClient.delete(`/workspaces/${workspaceId}/members/${memberId}`);
+
+export const updateWorkspace = (workspaceId, data) =>
+    axiosClient.patch(`/workspaces/${workspaceId}`, data);

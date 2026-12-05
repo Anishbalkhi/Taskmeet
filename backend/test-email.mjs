@@ -1,45 +1,49 @@
-import sgMail from '@sendgrid/mail';
+// Sends one test email through Brevo SMTP using the settings in .env.
+// Usage: node test-email.mjs you@example.com
+import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 dotenv.config();
 
-console.log('SENDGRID_API_KEY present:', !!process.env.SENDGRID_API_KEY);
-console.log('SENDGRID_FROM_EMAIL:', process.env.SENDGRID_FROM_EMAIL);
-console.log('SENDGRID_FROM_NAME:', process.env.SENDGRID_FROM_NAME);
+const to = process.argv[2];
+const port = Number(process.env.BREVO_SMTP_PORT || 587);
+const from = { address: process.env.EMAIL_FROM_ADDRESS, name: process.env.EMAIL_FROM_NAME || 'MeetTask' };
 
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+if (!to) {
+  console.error('Usage: node test-email.mjs <recipient-email>');
+  process.exit(1);
+}
+const missing = ['BREVO_SMTP_LOGIN', 'BREVO_SMTP_KEY', 'EMAIL_FROM_ADDRESS'].filter((k) => !process.env[k]);
+if (missing.length) {
+  console.error(`Missing in .env: ${missing.join(', ')}`);
+  process.exit(1);
+}
 
-const msg = {
-  to: process.env.SENDGRID_FROM_EMAIL,
-  from: {
-    email: process.env.SENDGRID_FROM_EMAIL,
-    name: process.env.SENDGRID_FROM_NAME || 'MeetTask'
-  },
-  subject: 'MeetTask Email Service Test - ' + new Date().toISOString(),
-  text: 'Email service is working! Sent at: ' + new Date().toLocaleString(),
-  html: `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #e5e7eb;border-radius:12px">
-      <h2 style="color:#6366f1;margin-top:0">✅ Email Service Working!</h2>
-      <p style="color:#374151">The MeetTask SendGrid email service is configured and sending correctly.</p>
-      <p style="color:#6b7280;font-size:14px">Tested at: <strong>${new Date().toISOString()}</strong></p>
-      <p style="color:#6b7280;font-size:14px">From: <strong>${process.env.SENDGRID_FROM_EMAIL}</strong></p>
-    </div>
-  `
-};
-
-console.log('\nSending test email to:', msg.to);
+const transporter = nodemailer.createTransport({
+  host: process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com',
+  port,
+  secure: port === 465,
+  auth: { user: process.env.BREVO_SMTP_LOGIN, pass: process.env.BREVO_SMTP_KEY },
+});
 
 try {
-  const [response] = await sgMail.send(msg);
-  console.log('\n✅ SUCCESS!');
-  console.log('Status Code:', response.statusCode);
-  console.log('Email sent successfully to:', msg.to);
+  await transporter.verify();
+  console.log('SMTP login OK');
+  console.log(`Sending test email from ${from.name} <${from.address}> to ${to} ...`);
+  const info = await transporter.sendMail({
+    from,
+    to,
+    subject: `MeetTask email test - ${new Date().toISOString()}`,
+    text: `Email service is working! Sent at: ${new Date().toLocaleString()}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #e5e7eb;border-radius:12px">
+        <h2 style="color:#6366f1;margin-top:0">Email service working</h2>
+        <p style="color:#374151">MeetTask can send email through Brevo.</p>
+        <p style="color:#6b7280;font-size:14px">Sent from <strong>${from.address}</strong> at ${new Date().toISOString()}</p>
+      </div>
+    `,
+  });
+  console.log('\nSUCCESS — message id:', info.messageId);
 } catch (err) {
-  console.error('\n❌ FAILED!');
-  if (err.response) {
-    console.error('Status:', err.response.status || err.code);
-    console.error('Body:', JSON.stringify(err.response.body, null, 2));
-  } else {
-    console.error('Error:', err.message);
-  }
+  console.error('\nFAILED:', err.responseCode || '', err.response || err.message);
   process.exit(1);
 }

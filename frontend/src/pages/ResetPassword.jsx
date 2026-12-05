@@ -5,6 +5,7 @@ import { ArrowLeft, Lock } from "lucide-react";
 import { motion } from "framer-motion";
 import AnimatedBackground from "../components/common/AnimatedBackground";
 import ThemeToggle from "../components/ThemeToggle";
+import { FormAlert, PasswordField } from "../components/common/AuthFields";
 
 const ResetPassword = () => {
   const [form, setForm] = useState({ password: "", confirmPassword: "" });
@@ -60,7 +61,7 @@ const ResetPassword = () => {
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.2 }}
         >
           <Link
             to="/login"
@@ -83,7 +84,7 @@ const ResetPassword = () => {
           }}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
+          transition={{ duration: 0.2, delay: 0.05 }}
         >
           <div className="mb-8">
             <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mb-4">
@@ -108,52 +109,30 @@ const ResetPassword = () => {
           ) : (
             <>
               {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-6 shake">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
+                <FormAlert>{error}</FormAlert>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-5">
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                    New Password
-                  </label>
-                  <input
-                    type="password"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    required
-                    className="w-full px-3 py-2 rounded text-sm focus:outline-none transition-colors"
-                    style={{
-                      background: 'var(--input-bg)',
-                      border: '1px solid var(--input-border)',
-                      color: 'var(--text-primary)'
-                    }}
-                    placeholder="••••••••"
-                  />
-                  <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>
-                    Must be at least 8 characters
-                  </p>
-                </div>
+                <PasswordField
+                  id="reset-password"
+                  label="New password"
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  required
+                  minLength={8}
+                  showStrength
+                  hint="At least 8 characters"
+                />
 
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
-                    Confirm Password
-                  </label>
-                  <input
-                    type="password"
-                    value={form.confirmPassword}
-                    onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                    required
-                    className="w-full px-3 py-2 rounded text-sm focus:outline-none transition-colors"
-                    style={{
-                      background: 'var(--input-bg)',
-                      border: '1px solid var(--input-border)',
-                      color: 'var(--text-primary)'
-                    }}
-                    placeholder="••••••••"
-                  />
-                </div>
+                <PasswordField
+                  id="reset-password-confirm"
+                  label="Confirm password"
+                  autoComplete="new-password"
+                  value={form.confirmPassword}
+                  onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                  required
+                />
 
                 <button
                   type="submit"

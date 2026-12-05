@@ -1,13 +1,26 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { loginApi, registerApi } from "../api/authApi";
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { useAuth0 } from "@auth0/auth0-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { loginApi, registerApi, auth0LoginApi } from "../api/authApi";
 import axiosClient from "../api/axiosClient";
 
 const AuthContext = createContext();
 
+const saveProfile = (profile) => localStorage.setItem("user_profile", JSON.stringify(profile));
+
 export const AuthProvider = ({ children }) => {
+  const {
+    isAuthenticated: auth0IsAuthenticated,
+    isLoading: auth0IsLoading,
+    loginWithRedirect,
+    logout: auth0Logout,
+    getIdTokenClaims,
+  } = useAuth0();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [token, setToken] = useState(localStorage.getItem("token"));
   const [user, setUser] = useState(() => {
-    // Restore persisted user data from localStorage on first load
     try {
       const saved = localStorage.getItem("user_profile");
       return saved ? JSON.parse(saved) : null;
@@ -15,15 +28,25 @@ export const AuthProvider = ({ children }) => {
       return null;
     }
   });
+  const [exchanging, setExchanging] = useState(false);
+  const loggingOut = useRef(false);
 
-  // Fetch full user profile from /api/auth/me
+  const startSession = useCallback((jwtToken, userData) => {
+    localStorage.setItem("token", jwtToken);
+    setToken(jwtToken);
+    if (userData) {
+      const profile = { loggedIn: true, ...userData };
+      setUser(profile);
+      saveProfile(profile);
+    }
+  }, []);
+
   const fetchCurrentUser = useCallback(async () => {
     try {
       const res = await axiosClient.get("/auth/me");
-      const userData = res.data?.user ?? res.data;
-      const profile = { loggedIn: true, ...userData };
+      const profile = { loggedIn: true, ...(res.data?.user ?? res.data) };
       setUser(profile);
-      localStorage.setItem("user_profile", JSON.stringify(profile));
+      saveProfile(profile);
       return profile;
     } catch (err) {
       console.warn("Could not fetch user profile:", err.message);
@@ -31,6 +54,7 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // Refresh the profile from the server on load so fields saved elsewhere (bio, phone…) show up.
   useEffect(() => {
     if (token) {
       fetchCurrentUser();
@@ -38,47 +62,70 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       localStorage.removeItem("user_profile");
     }
-  }, [token, fetchCurrentUser]);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // After an Auth0/Google redirect, trade the Auth0 ID token for a MeetTask session.
+  useEffect(() => {
+    if (!auth0IsAuthenticated || token || exchanging || loggingOut.current) return;
+
+    const exchange = async () => {
+      setExchanging(true);
+      try {
+        const claims = await getIdTokenClaims();
+        const res = await auth0LoginApi(claims.__raw);
+        startSession(res.data.token, res.data.user);
+        if (["/", "/login", "/register"].includes(location.pathname)) {
+          navigate("/dashboard", { replace: true });
+        }
+      } catch (err) {
+        sessionStorage.setItem("authNotice", err.response?.data?.message || "Sign-in with Auth0 failed. Please try again.");
+        // Clear the Auth0 session locally so we don't retry in a loop.
+        await auth0Logout({ openUrl: false });
+        navigate("/login", { replace: true });
+      } finally {
+        setExchanging(false);
+      }
+    };
+    exchange();
+  }, [auth0IsAuthenticated, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback(async (email, password) => {
     const response = await loginApi({ email, password });
-    const jwtToken = response.data.token;
-    localStorage.setItem("token", jwtToken);
-    setToken(jwtToken);
-    // Immediately store user data from login response if available
-    if (response.data.user) {
-      const profile = { loggedIn: true, ...response.data.user };
-      setUser(profile);
-      localStorage.setItem("user_profile", JSON.stringify(profile));
-    }
+    startSession(response.data.token, response.data.user);
     return response;
-  }, []);
+  }, [startSession]);
 
   const register = useCallback(async (name, email, password) => {
-    const response = await registerApi({ name, email, password });
-    if (response.data.token) {
-      localStorage.setItem("token", response.data.token);
-      setToken(response.data.token);
-    }
-    return response;
+    return registerApi({ name, email, password });
   }, []);
 
+  const loginWithGoogle = useCallback(() => {
+    loginWithRedirect({ authorizationParams: { connection: "google-oauth2" } });
+  }, [loginWithRedirect]);
+
   const logout = useCallback(() => {
+    loggingOut.current = true;
     localStorage.removeItem("token");
     localStorage.removeItem("user_profile");
     setToken(null);
     setUser(null);
-  }, []);
+    if (auth0IsAuthenticated) {
+      auth0Logout({ logoutParams: { returnTo: window.location.origin } });
+    } else {
+      loggingOut.current = false;
+    }
+  }, [auth0IsAuthenticated, auth0Logout]);
 
-  // Update local user state + localStorage (used by Profile page)
+  // Used by the Profile page after saving
   const updateUser = useCallback((updatedFields) => {
     setUser((prev) => {
       const next = { ...prev, ...updatedFields };
-      localStorage.setItem("user_profile", JSON.stringify(next));
+      saveProfile(next);
       return next;
     });
   }, []);
 
+  // axiosClient fires this when an authenticated request returns 401
   useEffect(() => {
     const handleLogout = () => logout();
     window.addEventListener("auth:logout", handleLogout);
@@ -86,7 +133,20 @@ export const AuthProvider = ({ children }) => {
   }, [logout]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, updateUser, fetchCurrentUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading: auth0IsLoading || exchanging,
+        login,
+        register,
+        logout,
+        updateUser,
+        startSession,
+        fetchCurrentUser,
+        loginWithGoogle,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

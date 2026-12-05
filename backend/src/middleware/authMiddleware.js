@@ -18,6 +18,12 @@ const authMiddleware = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
 
+    // Tokens from before the last password change or reset no longer count.
+    // iat is in whole seconds, so compare at second precision.
+    if (user.password_changed_at && decoded.iat < Math.floor(user.password_changed_at.getTime() / 1000)) {
+      return res.status(401).json({ success: false, message: 'Session expired. Please sign in again.' });
+    }
+
     req.user = user;
     next();
   } catch (error) {

@@ -22,10 +22,14 @@ axiosClient.interceptors.request.use(
 axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // Only an authenticated request coming back 401 means the session expired.
+    // A 401 from login itself is just "wrong password" and must not log anyone out.
+    const sentToken = !!error.config?.headers?.Authorization;
+    if (error.response?.status === 401 && sentToken) {
       localStorage.removeItem("token");
       window.dispatchEvent(new CustomEvent("auth:logout"));
-      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+      if (window.location.pathname.startsWith("/dashboard")) {
+        sessionStorage.setItem("authNotice", "Your session has expired. Please sign in again.");
         window.location.href = "/login";
       }
     }

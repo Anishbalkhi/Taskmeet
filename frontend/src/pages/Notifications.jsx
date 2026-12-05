@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Clock, Users, ClipboardList, Check, X, Inbox } from "
 import { useNotifications } from "../context/NotificationContext";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { markAsRead, acceptInvite, declineInvite } from "../api/notificationApi";
+import { useFeedback } from "../components/common/Feedback";
 
 const timeAgo = (date) => {
     const seconds = Math.floor((new Date() - new Date(date)) / 1000);
@@ -153,6 +154,7 @@ const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
 
 const Notifications = () => {
     const { notifications, loading, unreadCount, fetchNotifications, markAllRead, setNotifications, setUnreadCount } = useNotifications();
+    const { toast } = useFeedback();
     const { fetchWorkspaces } = useWorkspace();
     const [filter, setFilter] = useState("all");
 
@@ -163,35 +165,49 @@ const Notifications = () => {
         return true;
     });
 
+    // The unread badge only goes down for a notification that was actually unread
+    const wasUnread = (id) => notifications.some((n) => n.id === id && !n.read);
+
     const handleRead = async (id) => {
-        await markAsRead(id);
+        const unread = wasUnread(id);
+        try {
+            await markAsRead(id);
+        } catch {
+            return; // leave it unread; the next refresh will retry
+        }
         setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: true } : n));
-        setUnreadCount((c) => Math.max(0, c - 1));
+        if (unread) setUnreadCount((c) => Math.max(0, c - 1));
     };
 
     const handleAccept = async (id) => {
+        const unread = wasUnread(id);
         try {
-            await acceptInvite(id);
+            const res = await acceptInvite(id);
             setNotifications((prev) =>
                 prev.map((n) => n.id === id ? { ...n, inviteStatus: "accepted", read: true } : n)
             );
-            setUnreadCount((c) => Math.max(0, c - 1));
+            if (unread) setUnreadCount((c) => Math.max(0, c - 1));
             // Refresh workspaces so new workspace appears in sidebar
             if (fetchWorkspaces) fetchWorkspaces();
+            toast(res.data?.message || "Invitation accepted");
         } catch (err) {
-            alert(err.response?.data?.message || "Failed to accept invitation");
+            toast(err.response?.data?.message || "Failed to accept invitation", "error");
+            // The server may have closed the invite (e.g. it is no longer valid)
+            fetchNotifications({ silent: true });
         }
     };
 
     const handleDecline = async (id) => {
+        const unread = wasUnread(id);
         try {
             await declineInvite(id);
             setNotifications((prev) =>
                 prev.map((n) => n.id === id ? { ...n, inviteStatus: "declined", read: true } : n)
             );
-            setUnreadCount((c) => Math.max(0, c - 1));
+            if (unread) setUnreadCount((c) => Math.max(0, c - 1));
+            toast("Invitation declined", "info");
         } catch (err) {
-            alert(err.response?.data?.message || "Failed to decline invitation");
+            toast(err.response?.data?.message || "Failed to decline invitation", "error");
         }
     };
 
@@ -227,7 +243,7 @@ const Notifications = () => {
 
                     <div className="flex items-center gap-2">
                         <button
-                            onClick={fetchNotifications}
+                            onClick={() => fetchNotifications()}
                             className="p-2 rounded-lg text-xs transition-colors"
                             style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}
                             title="Refresh"

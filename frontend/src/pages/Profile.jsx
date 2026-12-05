@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRole } from "../context/RoleContext";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import axiosClient from "../api/axiosClient";
+import { useFeedback } from "../components/common/Feedback";
 import {
     User, Mail, Lock, Save, Camera, Bell, Shield,
     Phone, MapPin, Globe, Briefcase, CheckCircle,
@@ -71,29 +72,6 @@ const Field = ({ label, hint, children }) => (
     </div>
 );
 
-/* ── Toast ───────────────────────────────────────────── */
-const Toast = ({ type, message, onClose }) => {
-    useEffect(() => { const t = setTimeout(onClose, 4000); return () => clearTimeout(t); }, [onClose]);
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.97 }}
-            className="flex items-center gap-3 p-4 rounded-xl mb-5 text-sm font-medium"
-            style={{
-                background: type === "success" ? "rgba(34,197,94,0.08)" : "rgba(239,68,68,0.08)",
-                border: `1px solid ${type === "success" ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.3)"}`,
-                color: type === "success" ? "#16a34a" : "#ef4444",
-            }}
-        >
-            {type === "success"
-                ? <CheckCircle className="w-4 h-4 shrink-0" />
-                : <AlertCircle className="w-4 h-4 shrink-0" />}
-            {message}
-        </motion.div>
-    );
-};
-
 /* ── Primary button ──────────────────────────────────── */
 const PrimaryBtn = ({ children, disabled, type = "submit", onClick }) => (
     <button
@@ -111,7 +89,7 @@ const PrimaryBtn = ({ children, disabled, type = "submit", onClick }) => (
 /*  MAIN COMPONENT                                          */
 /* ════════════════════════════════════════════════════════ */
 const Profile = () => {
-    const { user, updateUser } = useAuth();
+    const { user, updateUser, startSession } = useAuth();
     const { roleConfig } = useRole();
 
     const [profile, setProfile] = useState({
@@ -136,7 +114,7 @@ const Profile = () => {
                 website: user.website || "",
             });
         }
-    }, [user?.id]);
+    }, [user?.id, user?.name, user?.bio, user?.roleName, user?.phone, user?.location, user?.website]);
 
     const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
     const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false });
@@ -154,8 +132,8 @@ const Profile = () => {
 
     const [activeTab, setActiveTab] = useState("profile");
     const [loading, setLoading] = useState(false);
-    const [toast, setToast] = useState(null);
-    const showToast = (type, text) => setToast({ type, text });
+    const { toast } = useFeedback();
+    const showToast = (type, text) => toast(text, type);
 
     /* ── handlers ── */
     const handleProfileSave = async (e) => {
@@ -183,10 +161,12 @@ const Profile = () => {
         if (passwords.next.length < 8) { showToast("error", "Password must be at least 8 characters."); return; }
         setLoading(true);
         try {
-            await axiosClient.post("/auth/change-password", {
+            const res = await axiosClient.post("/auth/change-password", {
                 currentPassword: passwords.current,
                 newPassword: passwords.next,
             });
+            // Changing the password signs out every older session; keep this one with the new token
+            if (res.data?.token) startSession(res.data.token);
             setPasswords({ current: "", next: "", confirm: "" });
             showToast("success", "Password updated successfully!");
         } catch (err) {
@@ -221,7 +201,7 @@ const Profile = () => {
                 <motion.div
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4 }}
+                    transition={{ duration: 0.2 }}
                     className="rounded-2xl overflow-hidden mb-4"
                     style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
                 >
@@ -292,16 +272,11 @@ const Profile = () => {
                     </div>
                 </motion.div>
 
-                {/* ── Toast ── */}
-                <AnimatePresence>
-                    {toast && <Toast key={toast.text} type={toast.type} message={toast.text} onClose={() => setToast(null)} />}
-                </AnimatePresence>
-
                 {/* ── Tab card ── */}
                 <motion.div
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.08 }}
+                    transition={{ duration: 0.2, delay: 0.08 }}
                     className="rounded-2xl overflow-hidden"
                     style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
                 >
@@ -334,7 +309,7 @@ const Profile = () => {
                     </div>
 
                     <div className="p-5 sm:p-6">
-                        <AnimatePresence mode="wait">
+                        <>
 
                             {/* ══ PROFILE TAB ══ */}
                             {activeTab === "profile" && (
@@ -550,7 +525,7 @@ const Profile = () => {
                                 </motion.div>
                             )}
 
-                        </AnimatePresence>
+                        </>
                     </div>
                 </motion.div>
             </div>

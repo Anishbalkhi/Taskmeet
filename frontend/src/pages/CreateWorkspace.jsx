@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createWorkspace } from "../api/workspaceApi";
+import { createWorkspace, inviteMember } from "../api/workspaceApi";
+import { useFeedback } from "../components/common/Feedback";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { motion } from "framer-motion";
 import { ArrowRight, Copy, Check, Link as LinkIcon, ArrowLeft } from "lucide-react";
@@ -12,10 +13,14 @@ const CreateWorkspace = () => {
     const [description, setDescription] = useState("");
     const [emails, setEmails] = useState("");
     const [loading, setLoading] = useState(false);
-    const [inviteLink, setInviteLink] = useState("");
     const [copied, setCopied] = useState(false);
+    const [emailError, setEmailError] = useState("");
     const navigate = useNavigate();
     const { addWorkspaceObj } = useWorkspace();
+    const { toast } = useFeedback();
+    const signupLink = `${window.location.origin}/register`;
+
+    const parseEmails = () => [...new Set(emails.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
 
     const handleNext = () => {
         if (step === 1 && name.trim()) {
@@ -23,43 +28,52 @@ const CreateWorkspace = () => {
         }
     };
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (sendInvites = true) => {
+        const inviteList = sendInvites ? parseEmails() : [];
+        const invalid = inviteList.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
+        if (invalid.length) {
+            setEmailError(`Check these addresses: ${invalid.join(", ")}`);
+            return;
+        }
+        setEmailError("");
         setLoading(true);
         try {
-            const res = await createWorkspace({ name, description });
+            const res = await createWorkspace({ name: name.trim(), description });
             const workspace = res.data;
             addWorkspaceObj(workspace);
 
-            // Update invite link with real workspace ID
-            if (workspace.id) {
-                setInviteLink(`${window.location.origin}/login?workspace=${workspace.id}`);
+            const failed = [];
+            for (const email of inviteList) {
+                try {
+                    await inviteMember(workspace.id, email, "member");
+                } catch (err) {
+                    failed.push(`${email} (${err.response?.data?.message || "could not invite"})`);
+                }
             }
 
-            // TODO: send email invites when backend endpoint is implemented
-            if (emails.trim()) {
-                // invite sending is not yet implemented
+            const sent = inviteList.length - failed.length;
+            toast(sent > 0
+                ? `Workspace created. ${sent} invitation${sent === 1 ? "" : "s"} sent.`
+                : "Workspace created.");
+            if (failed.length) {
+                toast(`Not invited: ${failed.join("; ")}`, "error");
             }
-
-            setTimeout(() => {
-                navigate("/dashboard");
-            }, 500);
-
+            navigate("/dashboard/team");
         } catch (error) {
-            console.error("Failed to create workspace", error);
-            alert(error.response?.data?.message || "Failed to create workspace");
+            toast(error.response?.data?.message || "Failed to create workspace", "error");
         } finally {
             setLoading(false);
         }
     };
 
-    const handleCopyLink = () => {
-        navigator.clipboard.writeText(inviteLink);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleSkip = () => {
-        handleSubmit();
+    const handleCopyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(signupLink);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            toast("Couldn't copy automatically. Select the link and copy it manually.", "error");
+        }
     };
 
     return (
@@ -71,7 +85,7 @@ const CreateWorkspace = () => {
                 className="w-full max-w-2xl relative z-10"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
+                transition={{ duration: 0.2 }}
             >
                 
                 <p className="text-gray-500 text-sm mb-6">Step {step} of 2</p>
@@ -80,10 +94,10 @@ const CreateWorkspace = () => {
                     
                     <>
                         <motion.h1
-                            className="text-5xl font-bold text-gray-900 mb-8 leading-tight"
+                            className="text-3xl sm:text-5xl font-bold text-gray-900 mb-8 leading-tight"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 0.1 }}
+                            transition={{ delay: 0.05 }}
                         >
                             What's the name of your<br />company or team?
                         </motion.h1>
@@ -91,7 +105,7 @@ const CreateWorkspace = () => {
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.2 }}
+                            transition={{ delay: 0.05 }}
                         >
                             <label className="block text-gray-900 font-medium mb-3">
                                 Workspace Name
@@ -116,7 +130,7 @@ const CreateWorkspace = () => {
                             className="flex items-center gap-4 mt-12"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 0.3 }}
+                            transition={{ delay: 0.05 }}
                         >
                             <button
                                 onClick={handleNext}
@@ -138,7 +152,7 @@ const CreateWorkspace = () => {
                     
                     <>
                         <motion.h1
-                            className="text-5xl font-bold text-gray-900 mb-8 leading-tight"
+                            className="text-3xl sm:text-5xl font-bold text-gray-900 mb-8 leading-tight"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                         >
@@ -148,21 +162,28 @@ const CreateWorkspace = () => {
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1 }}
+                            transition={{ delay: 0.05 }}
                             className="mb-6"
                         >
-                            <label className="block text-gray-900 font-medium mb-3">
+                            <label htmlFor="invite-emails" className="block text-gray-900 font-medium mb-3">
                                 Add colleagues by email
                             </label>
                             <textarea
+                                id="invite-emails"
                                 value={emails}
-                                onChange={(e) => setEmails(e.target.value)}
+                                onChange={(e) => { setEmails(e.target.value); setEmailError(""); }}
+                                aria-invalid={!!emailError}
+                                aria-describedby="invite-emails-help"
                                 className="w-full px-4 py-4 bg-white border-2 border-gray-300 rounded-lg text-gray-900 resize-none focus:outline-none focus:border-gray-900 transition-colors placeholder-gray-400"
                                 rows="5"
                                 placeholder="Example: ellis@gmail.com, maria@gmail.com"
                             ></textarea>
-                            <p className="text-gray-600 text-sm mt-3">
-                                Keep in mind that invitations expire in 30 days. You can always extend that deadline.
+                            {emailError && (
+                                <p role="alert" className="text-sm mt-2" style={{ color: "#ef4444" }}>{emailError}</p>
+                            )}
+                            <p id="invite-emails-help" className="text-gray-600 text-sm mt-3">
+                                Separate addresses with commas or new lines. Each person needs a MeetTask account
+                                and will find the invitation in their notifications.
                             </p>
                         </motion.div>
 
@@ -171,12 +192,15 @@ const CreateWorkspace = () => {
                             className="bg-gray-100 border border-gray-300 rounded-lg p-4 mb-8"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 0.2 }}
+                            transition={{ delay: 0.05 }}
                         >
                             <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-3 flex-1 min-w-0">
                                     <LinkIcon className="w-5 h-5 text-gray-500 flex-shrink-0" />
-                                    <span className="text-gray-700 text-sm font-mono truncate">{inviteLink}</span>
+                                    <div className="min-w-0">
+                                        <p className="text-gray-900 text-sm font-medium">Teammates without an account?</p>
+                                        <span className="text-gray-700 text-xs font-mono truncate block">{signupLink}</span>
+                                    </div>
                                 </div>
                                 <button
                                     onClick={handleCopyLink}
@@ -190,7 +214,7 @@ const CreateWorkspace = () => {
                                     ) : (
                                         <>
                                             <Copy className="w-4 h-4" />
-                                            Copy invitation link
+                                            Copy sign-up link
                                         </>
                                     )}
                                 </button>
@@ -201,10 +225,10 @@ const CreateWorkspace = () => {
                             className="flex items-center gap-4"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ delay: 0.3 }}
+                            transition={{ delay: 0.05 }}
                         >
                             <button
-                                onClick={handleSubmit}
+                                onClick={() => handleSubmit(true)}
                                 disabled={loading}
                                 className="px-8 py-3 bg-gray-900 text-white rounded-lg font-semibold hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center gap-2"
                             >
@@ -214,11 +238,11 @@ const CreateWorkspace = () => {
                                         Creating...
                                     </>
                                 ) : (
-                                    "Finish"
+                                    parseEmails().length ? "Create & send invites" : "Create workspace"
                                 )}
                             </button>
                             <button
-                                onClick={handleSkip}
+                                onClick={() => handleSubmit(false)}
                                 disabled={loading}
                                 className="px-6 py-3 text-gray-600 hover:text-gray-900 transition-colors"
                             >

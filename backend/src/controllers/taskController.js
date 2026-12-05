@@ -4,15 +4,57 @@ import Notification from '../models/Notification.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 
+const MANAGER_ROLES = ['owner', 'admin', 'manager'];
+
+const findMember = (workspace, userId) =>
+  workspace?.members.find(m => String(m.user) === String(userId));
+
+// Owners, admins and managers can manage any task; members only tasks they created or are assigned to.
+const canManageTask = (task, member, userId) =>
+  !!member && (
+    MANAGER_ROLES.includes(member.role) ||
+    String(task.createdBy) === String(userId) ||
+    String(task.assignedTo) === String(userId)
+  );
+
+const populateTask = (query) =>
+  query.populate('assignedTo', 'name email').populate('createdBy', 'name email');
+
+// Tells a user they were given a task. Never blocks the request if it fails.
+const notifyAssignee = async (task, workspace, actor, recipientId) => {
+  try {
+    await Notification.create({
+      recipient: recipientId,
+      type: 'task_assigned',
+      task: task._id,
+      workspace: workspace._id,
+      invitedBy: actor._id,
+      message: `${actor.name || actor.email} assigned you a task: "${task.title}" in ${workspace.name}.`,
+    });
+  } catch (err) {
+    console.warn('Could not create task notification:', err.message);
+  }
+};
+
 export const createTask = asyncHandler(async (req, res, next) => {
   const workspace = await Workspace.findById(req.params.id);
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
 
-  const isMember = workspace.members.some(m => String(m.user) === String(req.user._id));
-  if (!isMember) return next(new ErrorResponse('Not a member of this workspace', 403));
+  const requester = findMember(workspace, req.user._id);
+  if (!requester) return next(new ErrorResponse('Not a member of this workspace', 403));
 
   const { title, description, status, priority, dueDate, assignedTo } = req.body;
-  if (!title || !title.trim()) return next(new ErrorResponse('Task title is required', 400));
+  if (typeof title !== 'string' || !title.trim()) return next(new ErrorResponse('Task title is required', 400));
+
+  if (assignedTo) {
+    if (!findMember(workspace, assignedTo)) {
+      return next(new ErrorResponse('Assignee is not a member of this workspace', 400));
+    }
+    const isSelf = String(assignedTo) === String(req.user._id);
+    if (!isSelf && !MANAGER_ROLES.includes(requester.role)) {
+      return next(new ErrorResponse('Only admins and managers can assign tasks to others', 403));
+    }
+  }
 
   const task = await Task.create({
     title: title.trim(),
@@ -26,21 +68,11 @@ export const createTask = asyncHandler(async (req, res, next) => {
   });
 
   if (assignedTo && String(assignedTo) !== String(req.user._id)) {
-    try {
-      await Notification.create({
-        recipient: assignedTo,
-        type: 'task_assigned',
-        task: task._id,
-        workspace: req.params.id,
-        invitedBy: req.user._id,
-        message: `${req.user.name || req.user.email} assigned you a task: "${task.title}" in ${workspace.name}.`,
-      });
-    } catch (err) {
-      console.warn('Could not create task notification:', err.message);
-    }
+    await notifyAssignee(task, workspace, req.user, assignedTo);
   }
 
-  res.status(201).json(formatTask(task));
+  const populated = await populateTask(Task.findById(task._id));
+  res.status(201).json({ success: true, data: formatTask(populated) });
 });
 
 export const getWorkspaceTasks = asyncHandler(async (req, res, next) => {
@@ -59,7 +91,11 @@ export const getWorkspaceTasks = asyncHandler(async (req, res, next) => {
 });
 
 export const getUserTasks = asyncHandler(async (req, res) => {
+  // Only workspaces the user still belongs to: removed members must not keep reading its tasks
+  const workspaceIds = await Workspace.distinct('_id', { 'members.user': req.user._id });
+
   const tasks = await Task.find({
+    workspace: { $in: workspaceIds },
     $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }],
   })
     .populate('workspace', 'name')
@@ -77,15 +113,19 @@ export const updateTaskStatus = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse(`Status must be one of: ${allowed.join(', ')}`, 400));
   }
 
-  const task = await Task.findByIdAndUpdate(
-    req.params.id,
-    { status },
-    { new: true, runValidators: true }
-  ).populate('assignedTo', 'name email').populate('createdBy', 'name email');
-
+  const task = await Task.findById(req.params.id);
   if (!task) return next(new ErrorResponse('Task not found', 404));
 
-  res.json({ success: true, ...formatTask(task) });
+  const workspace = await Workspace.findById(task.workspace);
+  if (!canManageTask(task, findMember(workspace, req.user._id), req.user._id)) {
+    return next(new ErrorResponse('Not authorized to update this task', 403));
+  }
+
+  task.status = status;
+  await task.save();
+
+  const populated = await populateTask(Task.findById(task._id));
+  res.json({ success: true, data: formatTask(populated) });
 });
 
 export const updateTask = asyncHandler(async (req, res, next) => {
@@ -95,12 +135,24 @@ export const updateTask = asyncHandler(async (req, res, next) => {
   if (!task) return next(new ErrorResponse('Task not found', 404));
 
   const workspace = await Workspace.findById(task.workspace);
-  const member = workspace?.members.find(m => String(m.user) === String(req.user._id));
-  const canEdit =
-    String(task.createdBy) === String(req.user._id) ||
-    (member && ['admin', 'manager'].includes(member.role));
+  const member = findMember(workspace, req.user._id);
+  if (!canManageTask(task, member, req.user._id)) {
+    return next(new ErrorResponse('Not authorized to edit this task', 403));
+  }
 
-  if (!canEdit) return next(new ErrorResponse('Not authorized to edit this task', 403));
+  if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
+    return next(new ErrorResponse('Task title is required', 400));
+  }
+
+  const assigneeChanged = assignedTo !== undefined && String(assignedTo || '') !== String(task.assignedTo || '');
+  if (assigneeChanged && assignedTo) {
+    if (!findMember(workspace, assignedTo)) {
+      return next(new ErrorResponse('Assignee is not a member of this workspace', 400));
+    }
+    if (String(assignedTo) !== String(req.user._id) && !MANAGER_ROLES.includes(member.role)) {
+      return next(new ErrorResponse('Only admins and managers can assign tasks to others', 403));
+    }
+  }
 
   if (title !== undefined) task.title = title.trim();
   if (description !== undefined) task.description = description;
@@ -110,11 +162,12 @@ export const updateTask = asyncHandler(async (req, res, next) => {
   if (status !== undefined) task.status = status;
   await task.save();
 
-  const populated = await Task.findById(task._id)
-    .populate('assignedTo', 'name email')
-    .populate('createdBy', 'name email');
+  if (assigneeChanged && assignedTo && String(assignedTo) !== String(req.user._id)) {
+    await notifyAssignee(task, workspace, req.user, assignedTo);
+  }
 
-  res.json({ success: true, ...formatTask(populated) });
+  const populated = await populateTask(Task.findById(task._id));
+  res.json({ success: true, data: formatTask(populated) });
 });
 
 export const deleteTask = asyncHandler(async (req, res, next) => {
@@ -122,10 +175,11 @@ export const deleteTask = asyncHandler(async (req, res, next) => {
   if (!task) return next(new ErrorResponse('Task not found', 404));
 
   const workspace = await Workspace.findById(task.workspace);
-  const member = workspace?.members.find(m => String(m.user) === String(req.user._id));
-  const canDelete =
+  const member = findMember(workspace, req.user._id);
+  const canDelete = !!member && (
     String(task.createdBy) === String(req.user._id) ||
-    (member && ['admin', 'manager'].includes(member.role));
+    MANAGER_ROLES.includes(member.role)
+  );
 
   if (!canDelete) return next(new ErrorResponse('Not authorized to delete this task', 403));
 
@@ -133,47 +187,23 @@ export const deleteTask = asyncHandler(async (req, res, next) => {
   res.json({ success: true, message: 'Task deleted' });
 });
 
-export const assignTask = asyncHandler(async (req, res, next) => {
-  const { userId } = req.body;
-  const task = await Task.findByIdAndUpdate(
-    req.params.id,
-    { assignedTo: userId || null },
-    { new: true, runValidators: true }
-  ).populate('assignedTo', 'name email');
-
-  if (!task) return next(new ErrorResponse('Task not found', 404));
-  res.json({ success: true, ...formatTask(task) });
-});
-
 function formatTask(task) {
-  const workspace = task.workspace
-    ? (task.workspace._id
-        ? { id: task.workspace._id.toString(), name: task.workspace.name }
-        : task.workspace.toString())
-    : null;
-
-  const assignedTo = task.assignedTo
-    ? (task.assignedTo._id
-        ? { id: task.assignedTo._id.toString(), name: task.assignedTo.name, email: task.assignedTo.email }
-        : task.assignedTo.toString())
-    : null;
-
-  const createdBy = task.createdBy
-    ? (task.createdBy._id
-        ? { id: task.createdBy._id.toString(), name: task.createdBy.name, email: task.createdBy.email }
-        : task.createdBy.toString())
-    : null;
-
   return {
-    id: task._id?.toString(),
+    id: task._id.toString(),
     title: task.title,
     description: task.description,
     status: task.status,
     priority: task.priority,
     dueDate: task.dueDate,
-    workspace,
-    assignedTo,
-    createdBy,
+    workspace: task.workspace?._id
+      ? { id: task.workspace._id.toString(), name: task.workspace.name }
+      : task.workspace?.toString() || null,
+    assignedTo: task.assignedTo?._id
+      ? { id: task.assignedTo._id.toString(), name: task.assignedTo.name, email: task.assignedTo.email }
+      : null,
+    createdBy: task.createdBy?._id
+      ? { id: task.createdBy._id.toString(), name: task.createdBy.name, email: task.createdBy.email }
+      : null,
     created_at: task.created_at,
   };
 }

@@ -10,8 +10,8 @@ export const ROLES = {
 };
 
 const PERMISSIONS = {
+  // Workspace management
   ADMIN: [
-    "createUser", "deactivateUser", "viewAnalytics", "removeUser",
     "createWorkspace", "inviteMembers", "removeMember", "manageWorkspace",
     "createTask", "assignTask", "editAnyTask", "deleteAnyTask",
     "viewAllTasks",
@@ -40,7 +40,6 @@ export const RoleProvider = ({ children }) => {
 
   const role = useMemo(() => {
     if (!user) return ROLES.MEMBER;
-    if (user.role === "ADMIN") return ROLES.ADMIN;
 
     if (currentWorkspace) {
       const wsRole = (currentWorkspace.role || "").toLowerCase();
