@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, CircleDot, CalendarClock, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useTaskActions } from "../../context/TaskActionsContext";
 import {
     STATUS_OPTIONS, getStatus, getPriority, statusStyle, describeDueDate, DUE_TONE_COLORS,
     avatarColor, initials, taskMatchesSearch, summarizeTasks,
 } from "./taskMeta";
-import ScribbleBuddy from "../common/ScribbleBuddy";
 
 /* ---------- small building blocks ---------- */
 
@@ -169,16 +168,12 @@ const Skeleton = ({ rows = 4 }) => (
     </div>
 );
 
-const EmptyState = ({ icon: Icon, title, text, actions, mood }) => (
+const EmptyState = ({ icon: Icon, title, text, actions }) => (
     <div className="rounded-xl p-10 sm:p-14 text-center" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
-        {mood ? (
-            <div className="flex justify-center mb-3" style={{ color: "var(--text-primary)" }}><ScribbleBuddy mood={mood} size={88} /></div>
-        ) : (
-            <div className="w-14 h-14 rounded-full mx-auto mb-4 flex items-center justify-center" style={{ background: "var(--bg-hover)" }}>
-                <Icon className="w-6 h-6" style={{ color: "var(--text-tertiary)" }} />
-            </div>
-        )}
-        <p className={mood ? "doodle-text text-2xl mb-1" : "font-semibold mb-1"} style={{ color: "var(--text-primary)" }}>{title}</p>
+        <div className="w-14 h-14 rounded-full mx-auto mb-4 flex items-center justify-center" style={{ background: "var(--bg-hover)" }}>
+            <Icon className="w-6 h-6" style={{ color: "var(--text-tertiary)" }} />
+        </div>
+        <p className="font-semibold mb-1" style={{ color: "var(--text-primary)" }}>{title}</p>
         <p className="text-sm mb-5 max-w-sm mx-auto" style={{ color: "var(--text-tertiary)" }}>{text}</p>
         <div className="flex items-center justify-center gap-3 flex-wrap">{actions}</div>
     </div>
@@ -189,97 +184,35 @@ const secondaryBtn = { background: "var(--bg-hover)", color: "var(--text-seconda
 
 /* ---------- the board ---------- */
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-// Captions for the mascot: playful nods to films, shows and memes, picked by how the list is doing.
-const MOOD_LINES = {
-    stressed: {
-        hint: "Start with the oldest one. Action cures anxiety.",
-        lines: [
-            (s) => `Houston, we have ${plural(s.overdue, "overdue task")}.`,
-            (s) => `"This is fine." (${plural(s.overdue, "task")} overdue. It is not fine.)`,
-            (s) => `Winter came. So did ${plural(s.overdue, "deadline")}.`,
-        ],
-    },
-    focused: {
-        hint: "Small steps. One task at a time.",
-        lines: [
-            () => "One does not simply skip today's tasks.",
-            (s) => `Today's quest: ${plural(s.dueToday, "task")} to finish.`,
-            () => "With a great to-do list comes great responsibility.",
-        ],
-    },
-    happy: {
-        hint: "Nothing is late. Keep it that way.",
-        lines: [
-            () => "The Force is strong with this list.",
-            () => "Keep calm and tick it off.",
-            () => "Just keep ticking, just keep ticking.",
-        ],
-    },
-    proud: {
-        hint: "Everything here is completed.",
-        lines: [
-            () => "Mischief managed.",
-            () => "Mission accomplished. Roll credits.",
-            () => "All done. You shall pass… straight to the weekend.",
-        ],
-    },
-};
-
-/** The mascot and a caption that react to overdue, due-today and finished work. */
-const MoodBanner = ({ tasks }) => {
-    const s = summarizeTasks(tasks);
-    const mood = s.overdue ? "stressed" : s.dueToday ? "focused" : s.open === 0 ? "proud" : "happy";
-    const { hint, lines } = MOOD_LINES[mood];
-    // A different caption each day, but stable while you work.
-    const line = lines[Math.floor(Date.now() / 86400000) % lines.length](s);
-    return (
-        <div className="rounded-2xl px-4 py-3 mb-3 flex items-center gap-3 sm:gap-4" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", color: "var(--text-primary)" }}>
-            <ScribbleBuddy mood={mood} size={60} />
-            <div className="min-w-0">
-                <p className="doodle-text text-xl sm:text-2xl leading-tight">{line}</p>
-                <p className="text-xs mt-1" style={{ color: "var(--text-tertiary)" }}>{hint}</p>
-            </div>
-        </div>
-    );
-};
-
-/** Row of summary tiles above the task list: open, due today, overdue and progress. */
+/** Summary strip above the task list: open, due today, overdue and completed. */
 const SummaryTiles = ({ tasks }) => {
     const s = summarizeTasks(tasks);
     const pct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
-    const tiles = [
-        { label: "Open", value: s.open, hint: `of ${s.total} total`, icon: CircleDot, tone: "var(--tone-blue)" },
-        { label: "Due today", value: s.dueToday, hint: s.dueToday ? "Finish these first" : "Nothing due today", icon: CalendarClock, tone: "var(--tone-amber)" },
-        { label: "Overdue", value: s.overdue, hint: s.overdue ? "Past the due date" : "All on schedule", icon: AlertTriangle, tone: "var(--tone-red)" },
+    const cells = [
+        { label: "Open", value: s.open, hint: `of ${s.total} total` },
+        { label: "Due today", value: s.dueToday, hint: s.dueToday ? "Finish these first" : "Nothing due today" },
+        { label: "Overdue", value: s.overdue, hint: s.overdue ? "Past the due date" : "All on schedule", alert: s.overdue > 0 },
+        { label: "Completed", value: s.completed, hint: `${pct}% of all tasks`, progress: pct },
     ];
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" role="group" aria-label="Task summary">
-            {tiles.map(({ label, value, hint, icon: Icon, tone }) => (
-                <div key={label} className="rounded-2xl p-4 min-w-0" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium truncate" style={{ color: "var(--text-tertiary)" }}>{label}</span>
-                        <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${tone} 15%, transparent)`, color: tone }}>
-                            <Icon className="w-4 h-4" />
-                        </span>
-                    </div>
-                    <p className="text-3xl font-bold mt-2 leading-none" style={{ color: value && label === "Overdue" ? tone : "var(--text-primary)" }}>{value}</p>
-                    <p className="text-xs mt-2 truncate" style={{ color: "var(--text-tertiary)" }}>{hint}</p>
+        <div
+            className="grid grid-cols-2 lg:grid-cols-4 rounded-lg overflow-hidden mb-4"
+            style={{ gap: "1px", background: "var(--card-border)", border: "1px solid var(--card-border)" }}
+            role="group"
+            aria-label="Task summary"
+        >
+            {cells.map(({ label, value, hint, alert, progress }) => (
+                <div key={label} className="p-4 min-w-0" style={{ background: "var(--card-bg)" }}>
+                    <p className="text-xs truncate" style={{ color: "var(--text-tertiary)" }}>{label}</p>
+                    <p className="text-2xl font-semibold mt-1.5 leading-none" style={{ color: alert ? "var(--tone-red)" : "var(--text-primary)" }}>{value}</p>
+                    <p className="text-xs mt-2 truncate" style={{ color: "var(--text-muted)" }}>{hint}</p>
+                    {progress !== undefined && (
+                        <div className="h-0.5 rounded-full mt-2.5 overflow-hidden" style={{ background: "var(--border-primary)" }} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks completed">
+                            <div className="h-full" style={{ width: `${progress}%`, background: "var(--text-primary)" }} />
+                        </div>
+                    )}
                 </div>
             ))}
-            <div className="rounded-2xl p-4 min-w-0" style={{ background: "var(--accent-secondary)", color: "#111827" }}>
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold truncate">Completed</span>
-                    <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: "rgba(17,24,39,0.12)" }}>
-                        <CheckCircle2 className="w-4 h-4" />
-                    </span>
-                </div>
-                <p className="text-3xl font-bold mt-2 leading-none">{s.completed}<span className="text-sm font-semibold ml-1.5">{pct}%</span></p>
-                <div className="h-1.5 rounded-full mt-3 overflow-hidden" style={{ background: "rgba(17,24,39,0.15)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks completed">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#111827" }} />
-                </div>
-            </div>
         </div>
     );
 };
@@ -363,8 +296,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
         ) : (
             <EmptyState
                 icon={Inbox}
-                mood="sleepy"
-                title="So quiet you can hear a scribble drop."
+                title="No tasks yet"
                 text={emptyText}
                 actions={<button onClick={openCreate} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2" style={primaryBtn}><Plus className="w-4 h-4" /> New task</button>}
             />
@@ -468,12 +400,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                 )}
             </div>
 
-            {currentWorkspace && !loading && tasks.length > 0 && (
-                <>
-                    <MoodBanner tasks={tasks} />
-                    <SummaryTiles tasks={tasks} />
-                </>
-            )}
+            {currentWorkspace && !loading && tasks.length > 0 && <SummaryTiles tasks={tasks} />}
 
             {currentWorkspace && (
                 <div className="rounded-lg p-2.5 sm:p-3 mb-4 flex flex-wrap items-center gap-2" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)" }}>
