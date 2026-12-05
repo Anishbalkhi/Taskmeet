@@ -13,7 +13,7 @@ const SETTINGS_ITEM = { icon: Building2, label: "Workspace settings", path: "/da
 const Tooltip = ({ show, children }) => show ? (
     <span
         className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none z-50"
-        style={{ background: "var(--accent-primary)", color: "var(--text-inverse)", boxShadow: "var(--shadow-lg)" }}
+        style={{ background: "var(--accent-primary)", color: "var(--text-inverse)", boxShadow: "var(--shadow-lg)", maxWidth: "none" }}
     >
         {children}
     </span>

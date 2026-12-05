@@ -3,9 +3,9 @@ import { Crown, Shield, User } from "lucide-react";
 // One look for workspace roles everywhere (header, workspace settings, profile).
 // Tinted backgrounds read correctly on both the light and the dark theme.
 const ROLE_STYLES = {
-    owner: { label: "Owner", icon: Crown, color: "#d97706", bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.35)" },
-    admin: { label: "Admin", icon: Shield, color: "#6366f1", bg: "rgba(99,102,241,0.15)", border: "rgba(99,102,241,0.35)" },
-    manager: { label: "Manager", icon: Shield, color: "#3b82f6", bg: "rgba(59,130,246,0.15)", border: "rgba(59,130,246,0.35)" },
+    owner: { label: "Owner", icon: Crown, color: "var(--tone-amber)", bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.35)" },
+    admin: { label: "Admin", icon: Shield, color: "var(--tone-indigo)", bg: "rgba(99,102,241,0.15)", border: "rgba(99,102,241,0.35)" },
+    manager: { label: "Manager", icon: Shield, color: "var(--tone-blue)", bg: "rgba(59,130,246,0.15)", border: "rgba(59,130,246,0.35)" },
     member: { label: "Member", icon: User, color: "var(--text-tertiary)", bg: "var(--bg-hover)", border: "var(--border-primary)" },
 };
 

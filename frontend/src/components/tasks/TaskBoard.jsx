@@ -124,7 +124,7 @@ const PersonChip = ({ person }) => {
 const PriorityTag = ({ value }) => {
     const p = getPriority(value);
     return (
-        <span className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap" style={{ color: p.value === "Low" ? "var(--text-tertiary)" : p.color }}>
+        <span className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap" style={{ color: p.text }}>
             <span className="w-2 h-2 rounded-full" style={{ background: p.color }} /> {p.label}
         </span>
     );

@@ -1,16 +1,16 @@
 // Single source of truth for how task status, priority, due dates and people are displayed.
 
 export const STATUS_OPTIONS = [
-    { value: "Todo", label: "To Do", color: "#6b7280", bg: "rgba(107,114,128,0.12)", border: "rgba(107,114,128,0.35)" },
-    { value: "InProgress", label: "In Progress", color: "#2563eb", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.35)" },
-    { value: "Blocked", label: "Blocked", color: "#dc2626", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.35)" },
-    { value: "Completed", label: "Completed", color: "#16a34a", bg: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.35)" },
+    { value: "Todo", label: "To Do", color: "#6b7280", text: "var(--tone-gray)", bg: "rgba(107,114,128,0.12)", border: "rgba(107,114,128,0.35)" },
+    { value: "InProgress", label: "In Progress", color: "#2563eb", text: "var(--tone-blue)", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.35)" },
+    { value: "Blocked", label: "Blocked", color: "#dc2626", text: "var(--tone-red)", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.35)" },
+    { value: "Completed", label: "Completed", color: "#16a34a", text: "var(--tone-green)", bg: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.35)" },
 ];
 
 export const PRIORITY_OPTIONS = [
-    { value: "High", label: "High", color: "#ef4444" },
-    { value: "Medium", label: "Medium", color: "#f59e0b" },
-    { value: "Low", label: "Low", color: "#6b7280" },
+    { value: "High", label: "High", color: "#ef4444", text: "var(--tone-red)" },
+    { value: "Medium", label: "Medium", color: "#f59e0b", text: "var(--tone-amber)" },
+    { value: "Low", label: "Low", color: "#6b7280", text: "var(--text-tertiary)" },
 ];
 
 export const getStatus = (value) =>
@@ -21,7 +21,7 @@ export const getPriority = (value) =>
 
 export const statusStyle = (value) => {
     const s = getStatus(value);
-    return { background: s.bg, color: s.color, border: `1px solid ${s.border}` };
+    return { background: s.bg, color: s.text, border: `1px solid ${s.border}` };
 };
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -51,8 +51,8 @@ export const describeDueDate = (dueDate, status) => {
 };
 
 export const DUE_TONE_COLORS = {
-    overdue: "#ef4444",
-    soon: "#d97706",
+    overdue: "var(--tone-red)",
+    soon: "var(--tone-amber)",
     normal: "var(--text-tertiary)",
     done: "var(--text-muted)",
 };
