@@ -1,8 +1,40 @@
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
-import { CheckCircle, ArrowRight, Users, Bell, Target, UserCheck, Crown, Shield, User } from "lucide-react";
+import { ArrowRight, Users, Bell, Target, UserCheck, Crown, Check } from "lucide-react";
 import ThemeToggle from "../components/ThemeToggle";
+import ScribbleBuddy from "../components/common/ScribbleBuddy";
+
+// Small lower-case label that sits above headings and inside coloured panels.
+const Pill = ({ children, tone = "auto" }) => {
+  const styles = {
+    auto: { background: 'var(--accent-primary)', color: 'var(--text-inverse)' },
+    light: { background: '#ffffff', color: '#111827' },
+    dark: { background: '#111827', color: '#ffffff' },
+  };
+  return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full" style={styles[tone]}>{children}</span>;
+};
+
+const SectionHeading = ({ label, title, text }) => (
+  <div className="text-center mb-12">
+    <Pill>{label}</Pill>
+    <h2 className="doodle-text text-4xl sm:text-6xl mt-3" style={{ color: 'var(--text-primary)' }}>{title}</h2>
+    {text && <p className="text-lg mt-3 max-w-2xl mx-auto" style={{ color: 'var(--text-tertiary)' }}>{text}</p>}
+  </div>
+);
+
+const TickList = ({ items, ink }) => (
+  <ul className="space-y-3">
+    {items.map((item) => (
+      <li key={item} className="flex items-center gap-3 font-medium" style={{ color: ink || 'var(--text-secondary)' }}>
+        <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ background: '#a3e635', color: '#111827' }}>
+          <Check className="w-4 h-4" strokeWidth={3} />
+        </span>
+        {item}
+      </li>
+    ))}
+  </ul>
+);
 
 const Home = () => {
   const { token, logout } = useAuth();
@@ -36,6 +68,38 @@ const Home = () => {
     }
   ];
 
+  // One card per weekday, each with its own colour and mascot mood.
+  const week = [
+    { day: "Mon", mood: "focused", text: "Plan the week", bg: "#2bb3a3", ink: "#ffffff" },
+    { day: "Tue", mood: "happy", text: "Hand out tasks", bg: "#f2622e", ink: "#ffffff" },
+    { day: "Wed", mood: "stressed", text: "Midweek wobble", bg: "#f7b32b", ink: "#111827" },
+    { day: "Thu", mood: "focused", text: "Catch up", bg: "#e8476f", ink: "#ffffff" },
+    { day: "Fri", mood: "proud", text: "Ship it", bg: "#3d8fd1", ink: "#ffffff" },
+    { day: "Sat", mood: "sleepy", text: "Switch off", bg: "#e03a3e", ink: "#ffffff" },
+    { day: "Sun", mood: "happy", text: "Reset", bg: "#4263eb", ink: "#ffffff" },
+  ];
+
+  const footerColumns = [
+    { label: "product", items: [{ text: "Features", href: "#features" }, { text: "Pricing", href: "#pricing" }] },
+    { label: "account", items: token ? [{ text: "Open dashboard", to: "/dashboard" }] : [{ text: "Sign in", to: "/login" }, { text: "Create account", to: "/register" }] },
+    { label: "motto", items: [{ text: "Action cures anxiety." }, { text: "One task at a time." }] },
+  ];
+
+  // The hero preview: a tiny board drawn in the doodle style.
+  const board = [
+    { title: "To do", mood: "focused", bg: "#f7b32b", ink: "#111827", tilt: -2, tasks: ["Review landing page copy", "Collect testimonials"] },
+    { title: "In progress", mood: "happy", bg: "#3d8fd1", ink: "#ffffff", tilt: 1.5, tasks: ["Draft campaign brief", "Update the deck"] },
+    { title: "Done", mood: "proud", bg: "#0f8f80", ink: "#ffffff", tilt: -1, done: true, tasks: ["Publish blog post", "Send invoices"] },
+  ];
+
+  const featureColors = ["#0f8f80", "#d9480f", "#d6336c", "#4263eb"];
+
+  const roles = [
+    { label: "owner", mood: "proud", text: "Sees everything", crown: true },
+    { label: "manager", mood: "focused", text: "Sees the team" },
+    { label: "member", mood: "happy", text: "Sees their tasks" },
+  ];
+
   const benefits = [
     "Unlimited workspaces and tasks",
     "Role-based permissions",
@@ -46,7 +110,7 @@ const Home = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen" style={{ background: 'var(--bg-secondary)' }}>
 
       
       <motion.nav
@@ -214,341 +278,283 @@ const Home = () => {
       </motion.nav>
 
       
-      <section className="relative pt-20 pb-32 px-6 overflow-hidden">
-        
-        <div className="bg-orbs-container">
-          <div className="bg-orb bg-orb-1"></div>
-          <div className="bg-orb bg-orb-2"></div>
-          <div className="bg-orb bg-orb-3"></div>
-          <div className="bg-orb bg-orb-4"></div>
-        </div>
-
-        
-        <div className="absolute inset-0 pointer-events-none">
-          
-          <div className="floating-shape circle-1"></div>
-          <div className="floating-shape circle-2"></div>
-          <div className="floating-shape circle-3"></div>
-
-          
-          <div className="floating-square square-1"></div>
-          <div className="floating-square square-2"></div>
-
-          
-          <div className="grid-pattern"></div>
-
-          
-          <div className="gradient-mesh"></div>
-
-          
-          <div className="scan-line"></div>
-        </div>
-
-        <div className="max-w-6xl mx-auto text-center relative z-10">
+      <section className="pt-14 pb-20 px-6 overflow-hidden" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-6xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold mb-6 leading-tight">
-              <span className="text-gradient block">Your team's tasks,</span>
-              <span className="block" style={{ color: 'var(--text-primary)' }}>finally in one place</span>
+            <div className="flex items-end justify-center gap-2 sm:gap-4 mb-4" style={{ color: 'var(--text-primary)' }} aria-hidden="true">
+              <ScribbleBuddy mood="stressed" size={62} />
+              <span className="doodle-text text-3xl pb-5">→</span>
+              <ScribbleBuddy mood="focused" size={62} />
+              <span className="doodle-text text-3xl pb-5">→</span>
+              <ScribbleBuddy mood="proud" size={78} />
+            </div>
+            <p className="doodle-text text-2xl sm:text-3xl mb-4" style={{ color: 'var(--text-tertiary)' }}>Action cures anxiety.</p>
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold mb-6 leading-tight" style={{ color: 'var(--text-primary)' }}>
+              <span className="block">Your team's tasks,</span>
+              <span className="doodle-text inline-block px-2" style={{ backgroundImage: 'linear-gradient(transparent 62%, #f7b32b 62%, #f7b32b 92%, transparent 92%)' }}>
+                finally in one place
+              </span>
             </h1>
-            <p className="text-xl mb-10 max-w-2xl mx-auto slide-up-stagger stagger-delay-2" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-xl mb-10 max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
               Create a workspace, invite your team, assign tasks and see what is due, overdue or done at a glance.
             </p>
-            <div className="flex items-center justify-center gap-4 flex-wrap slide-up-stagger stagger-delay-3">
+            <div className="flex items-center justify-center gap-4 flex-wrap">
               <Link
-                to="/register"
-                className="px-8 py-4 rounded-lg font-semibold transition-all inline-flex items-center gap-2 text-base magnetic-hover glow-pulse"
+                to={token ? "/dashboard" : "/register"}
+                className="px-8 py-4 rounded-full font-semibold inline-flex items-center gap-2 text-base transition-transform hover:scale-105"
                 style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
               >
-                Get Started - It's Free
+                {token ? "Open your dashboard" : "Get Started - It's Free"}
                 <ArrowRight className="w-5 h-5" />
               </Link>
               <a
                 href="#features"
-                className="px-8 py-4 rounded-lg font-semibold border-2 transition-all text-base tilt-hover"
-                style={{
-                  background: 'var(--bg-elevated)',
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--border-primary)'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--border-hover)'}
-                onMouseLeave={(e) => e.currentTarget.style.borderColor = 'var(--border-primary)'}
+                className="px-8 py-4 rounded-full font-semibold border-2 text-base transition-transform hover:scale-105"
+                style={{ color: 'var(--text-primary)', borderColor: 'var(--text-primary)' }}
               >
                 See How It Works
               </a>
             </div>
-            <p className="text-sm mt-6 slide-up-stagger stagger-delay-4" style={{ color: 'var(--text-tertiary)' }}>Free to use. No credit card required.</p>
+            <p className="text-sm mt-6" style={{ color: 'var(--text-tertiary)' }}>Free to use. No credit card required.</p>
           </motion.div>
 
-          
-          <motion.div
-            className="mt-16 rounded-lg overflow-hidden shadow-2xl border border-gray-200"
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.05 }}
-          >
-            
-            <div className="animated-dashboard aspect-video">
-              <div className="dashboard-header">
-                <div className="dashboard-dot dot-red"></div>
-                <div className="dashboard-dot dot-yellow"></div>
-                <div className="dashboard-dot dot-green"></div>
-              </div>
-
-              
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <div className="card-title"></div>
-                  <div className="card-status status-progress"></div>
-                </div>
-                <div className="card-content"></div>
-                <div className="card-content" style={{ width: '60%' }}></div>
-              </div>
-
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <div className="card-title"></div>
-                  <div className="card-status status-done"></div>
-                </div>
-                <div className="card-content"></div>
-                <div className="card-content" style={{ width: '70%' }}></div>
-              </div>
-
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <div className="card-title"></div>
-                  <div className="card-status status-todo"></div>
-                </div>
-                <div className="card-content"></div>
-                <div className="progress-bar">
-                  <div className="progress-fill"></div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      
-      <section id="features" className="py-20 px-6 bg-gray-50 relative overflow-hidden">
-        
-        <div className="absolute inset-0 mesh-gradient-animated opacity-60"></div>
-
-        <div className="max-w-6xl mx-auto relative z-10">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold text-gray-900 mb-4">
-              What you can do with MeetTask
-            </h2>
-            <p className="text-xl text-gray-600">
-              The essentials for keeping a team's work organised
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {features.map((feature, index) => (
+          <div className="mt-14 grid sm:grid-cols-3 gap-4 sm:gap-5 text-left max-w-4xl mx-auto" aria-hidden="true">
+            {board.map((col, index) => (
               <motion.div
-                key={index}
-                className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.05, duration: 0.2 }}
+                key={col.title}
+                className="rounded-2xl p-4"
+                style={{ background: col.bg, color: col.ink, rotate: col.tilt }}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                whileHover={{ rotate: 0, y: -4 }}
+                transition={{ delay: 0.05 + index * 0.05, duration: 0.25 }}
               >
-                <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mb-4">
-                  <feature.icon className="w-6 h-6 text-gray-900" />
+                <div className="flex items-center justify-between mb-3">
+                  <span className="doodle-text text-2xl">{col.title}</span>
+                  <span style={{ color: '#111827' }}><ScribbleBuddy mood={col.mood} size={44} color="#ffffff" /></span>
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  {feature.title}
-                </h3>
-                <p className="text-gray-600 text-sm">
-                  {feature.description}
-                </p>
+                <ul className="space-y-2">
+                  {col.tasks.map((task) => (
+                    <li key={task} className="rounded-xl px-3 py-2 text-sm font-semibold flex items-center gap-2" style={{ background: 'rgba(255,255,255,0.94)', color: '#111827' }}>
+                      <span className="w-4 h-4 rounded flex items-center justify-center shrink-0" style={{ border: '2px solid #111827', background: col.done ? '#111827' : 'transparent' }}>
+                        {col.done && <Check className="w-3 h-3" strokeWidth={3} style={{ color: '#ffffff' }} />}
+                      </span>
+                      <span style={{ textDecoration: col.done ? 'line-through' : 'none' }}>{task}</span>
+                    </li>
+                  ))}
+                </ul>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      
-      <section id="benefits" className="py-20 px-6">
+
+      <section id="features" className="py-20 px-6" style={{ background: 'var(--bg-secondary)' }}>
         <div className="max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
+          <SectionHeading label="features" title="What you can do with MeetTask" text="The essentials for keeping a team's work organised" />
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {features.map((feature, index) => (
+              <motion.div
+                key={feature.title}
+                className="rounded-2xl p-6"
+                style={{ background: featureColors[index % featureColors.length], color: '#ffffff' }}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                whileHover={{ y: -6 }}
+                transition={{ delay: index * 0.05, duration: 0.2 }}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: '#ffffff', color: '#111827' }}>
+                    <feature.icon className="w-6 h-6" />
+                  </div>
+                  <span className="doodle-text text-4xl leading-none" aria-hidden="true">0{index + 1}</span>
+                </div>
+                <h3 className="text-xl font-bold mt-6 mb-2" style={{ color: '#ffffff' }}>{feature.title}</h3>
+                <p className="text-sm leading-relaxed" style={{ color: '#ffffff' }}>{feature.description}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+
+      <section id="benefits" className="py-20 px-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-6xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-10 md:gap-12 items-center">
             <div>
-              <h2 className="text-4xl font-bold text-gray-900 mb-6">
+              <Pill>benefits</Pill>
+              <h2 className="doodle-text text-4xl sm:text-6xl mt-3 mb-5" style={{ color: 'var(--text-primary)' }}>
                 Built for small teams that need clarity
               </h2>
-              <p className="text-xl text-gray-600 mb-8">
+              <p className="text-xl mb-8" style={{ color: 'var(--text-tertiary)' }}>
                 Everyone sees their own tasks, managers see the whole team, and nobody has to ask "who is on this?"
               </p>
-              <div className="space-y-4">
-                {benefits.map((benefit, index) => (
-                  <div key={index} className="flex items-center gap-3">
-                    <div className="flex-shrink-0 w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
-                    </div>
-                    <span className="text-gray-700 font-medium">{benefit}</span>
+              <TickList items={benefits} />
+            </div>
+
+            <div className="rounded-3xl p-6 sm:p-10" style={{ background: '#f7b32b', color: '#111827' }}>
+              <Pill tone="dark">who sees what</Pill>
+              <p className="doodle-text text-3xl sm:text-4xl mt-3">One list. Three points of view.</p>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-8 items-end text-center">
+                {roles.map((role) => (
+                  <div key={role.label} className="flex flex-col items-center">
+                    <span className="h-7 flex items-end">{role.crown && <Crown className="w-6 h-6" aria-hidden="true" />}</span>
+                    <ScribbleBuddy mood={role.mood} size={role.crown ? 96 : 80} color="#ffffff" />
+                    <span className="mt-2"><Pill tone="light">{role.label}</Pill></span>
+                    <span className="text-xs sm:text-sm font-semibold mt-2">{role.text}</span>
                   </div>
                 ))}
               </div>
             </div>
-            
-            <div className="team-illustration aspect-square" aria-hidden="true">
-              
-              <svg className="connection-lines" viewBox="0 0 400 400">
-                <path className="connection-line line-1" d="M 100 120 Q 200 150 300 300" />
-                <path className="connection-line line-2" d="M 100 120 Q 200 200 200 200" />
-                <path className="connection-line line-3" d="M 300 300 Q 250 250 200 200" />
-              </svg>
-
-              
-              <div className="particle particle-1"></div>
-              <div className="particle particle-2"></div>
-              <div className="particle particle-3"></div>
-              <div className="particle particle-4"></div>
-
-              
-              <div className="avatar-circle avatar-1" title="Owner"><Crown className="w-1/2 h-1/2" aria-hidden="true" /></div>
-              <div className="avatar-circle avatar-2" title="Manager"><Shield className="w-1/2 h-1/2" aria-hidden="true" /></div>
-              <div className="avatar-circle avatar-3" title="Member"><User className="w-1/2 h-1/2" aria-hidden="true" /></div>
-            </div>
           </div>
         </div>
       </section>
 
-      
-      <section id="pricing" className="py-20 px-6 bg-gray-50 relative overflow-hidden">
-        
-        <div className="absolute inset-0 mesh-gradient-animated opacity-60"></div>
 
-        <div className="max-w-4xl mx-auto text-center relative z-10">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">
-            Simple, transparent pricing
-          </h2>
-          <p className="text-xl text-gray-600 mb-12">
-            MeetTask is free while we build out paid features.
-          </p>
-
-          <div className="grid md:grid-cols-2 gap-8">
-            
-            <div className="bg-white border border-gray-200 rounded-lg p-8 text-left">
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Free</h3>
-              <p className="text-gray-600 mb-6">Perfect for individuals and small teams</p>
-              <div className="mb-6">
-                <span className="text-5xl font-bold text-gray-900">$0</span>
-                <span className="text-gray-600">/forever</span>
-              </div>
-              <ul className="space-y-3 mb-8">
-                <li className="flex items-center gap-2 text-gray-700">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                  Unlimited workspaces and tasks
-                </li>
-                <li className="flex items-center gap-2 text-gray-700">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                  Invite your whole team
-                </li>
-                <li className="flex items-center gap-2 text-gray-700">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                  Roles, assignments and notifications
-                </li>
-              </ul>
-              <Link
-                to="/register"
-                className="block w-full bg-white text-gray-900 px-6 py-3 rounded-lg font-semibold border-2 border-gray-900 hover:bg-gray-50 transition-colors text-center"
+      <section className="py-20 px-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="doodle-text text-5xl sm:text-6xl" style={{ color: 'var(--text-primary)' }}>A week with MeetTask</h2>
+            <p className="text-lg mt-3" style={{ color: 'var(--text-tertiary)' }}>
+              Every team has these seven days. Your task list keeps up with all of them.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4">
+            {week.map((d, index) => (
+              <motion.div
+                key={d.day}
+                className="rounded-2xl px-3 pt-4 pb-5 text-center"
+                style={{ background: d.bg, color: d.ink }}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                whileHover={{ y: -6, rotate: index % 2 ? 2 : -2 }}
+                transition={{ delay: index * 0.04, duration: 0.2 }}
               >
-                Get Started Free
+                <p className="doodle-text text-2xl uppercase tracking-widest">{d.day}</p>
+                <div className="flex justify-center my-2" style={{ color: '#111827' }}>
+                  <ScribbleBuddy mood={d.mood} size={84} color="#ffffff" />
+                </div>
+                <p className="text-sm font-semibold">{d.text}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+
+      <section id="pricing" className="py-20 px-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-4xl mx-auto">
+          <SectionHeading label="pricing" title="Simple, transparent pricing" text="MeetTask is free while we build out paid features." />
+
+          <div className="grid md:grid-cols-2 gap-5">
+            <div className="rounded-3xl p-8 text-left" style={{ background: 'var(--card-bg)', border: '2px solid var(--text-primary)' }}>
+              <h3 className="doodle-text text-4xl" style={{ color: 'var(--text-primary)' }}>Free</h3>
+              <p className="mt-1 mb-6" style={{ color: 'var(--text-tertiary)' }}>Perfect for individuals and small teams</p>
+              <div className="mb-6">
+                <span className="text-5xl font-bold" style={{ color: 'var(--text-primary)' }}>$0</span>
+                <span style={{ color: 'var(--text-tertiary)' }}>/forever</span>
+              </div>
+              <div className="mb-8">
+                <TickList items={["Unlimited workspaces and tasks", "Invite your whole team", "Roles, assignments and notifications"]} />
+              </div>
+              <Link
+                to={token ? "/dashboard" : "/register"}
+                className="block w-full px-6 py-3 rounded-full font-semibold text-center transition-transform hover:scale-[1.02]"
+                style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
+              >
+                {token ? "Open your dashboard" : "Get Started Free"}
               </Link>
             </div>
 
-            
-            <div className="bg-gray-900 text-white rounded-lg p-8 text-left relative">
-              <div className="absolute top-4 right-4 bg-white/15 text-white text-xs font-bold px-3 py-1 rounded-full">
-                COMING SOON
-              </div>
-              <h3 className="text-2xl font-bold mb-2">Pro</h3>
-              <p className="text-gray-300 mb-6">For growing teams and businesses</p>
+            <div className="rounded-3xl p-8 text-left relative overflow-hidden" style={{ background: '#d6336c', color: '#ffffff' }}>
+              <div className="absolute top-5 right-5"><Pill tone="light">coming soon</Pill></div>
+              <h3 className="doodle-text text-4xl" style={{ color: '#ffffff' }}>Pro</h3>
+              <p className="mt-1 mb-6" style={{ color: '#ffffff' }}>For growing teams and businesses</p>
               <div className="mb-6">
                 <span className="text-3xl font-bold">Not available yet</span>
               </div>
-              <ul className="space-y-3 mb-8">
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-400" />
-                  Everything in Free
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-400" />
-                  Unlimited team members
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-400" />
-                  Meeting notes to tasks
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-400" />
-                  Priority support
-                </li>
-              </ul>
+              <div className="mb-8">
+                <TickList ink="#ffffff" items={["Everything in Free", "Unlimited team members", "Meeting notes to tasks", "Priority support"]} />
+              </div>
               <span
-                className="block w-full bg-white/10 text-gray-300 px-6 py-3 rounded-lg font-semibold text-center cursor-default"
+                className="block w-full px-6 py-3 rounded-full font-semibold text-center cursor-default"
+                style={{ background: 'rgba(255,255,255,0.2)', color: '#ffffff' }}
                 aria-disabled="true"
               >
                 Coming soon
               </span>
+              <div className="absolute hidden sm:block" style={{ right: '6%', top: '24%', transform: 'rotate(8deg)', color: '#111827' }} aria-hidden="true">
+                <ScribbleBuddy mood="sleepy" size={84} color="#ffffff" />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      
-      <section className="py-20 px-6">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">
-            Ready to get started?
-          </h2>
-          <p className="text-xl text-gray-600 mb-8">
-            Set up your first workspace in under a minute.
-          </p>
+
+      <section className="px-3 sm:px-6 pt-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-7xl mx-auto rounded-3xl px-6 py-14 text-center" style={{ background: '#f7b32b', color: '#111827' }}>
+          <div className="flex justify-center mb-2" aria-hidden="true"><ScribbleBuddy mood="proud" size={96} color="#ffffff" /></div>
+          <h2 className="doodle-text text-4xl sm:text-6xl">Ready to get started?</h2>
+          <p className="text-lg sm:text-xl mt-3 mb-8">Set up your first workspace in under a minute.</p>
           <Link
-            to="/register"
-            className="inline-flex items-center gap-2 bg-gray-900 text-white px-8 py-4 rounded-lg font-semibold hover:bg-gray-800 transition-colors text-lg"
+            to={token ? "/dashboard" : "/register"}
+            className="inline-flex items-center gap-2 px-8 py-4 rounded-full font-semibold text-lg transition-transform hover:scale-105"
+            style={{ background: '#111827', color: '#ffffff' }}
           >
-            Get Started Free
+            {token ? "Open your dashboard" : "Get Started Free"}
             <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
       </section>
 
-      
-      <footer className="border-t border-gray-200 py-12 px-6 bg-gray-50">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid sm:grid-cols-2 gap-8 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">MT</span>
-                </div>
-                <span className="text-lg font-bold text-gray-900">MeetTask</span>
+
+      <footer className="px-3 sm:px-6 pt-6 pb-3 sm:pb-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="max-w-7xl mx-auto rounded-3xl overflow-hidden relative" style={{ background: '#4263eb', color: '#ffffff' }}>
+          <div className="grid sm:grid-cols-3 gap-8 p-6 sm:p-10">
+            {footerColumns.map((col) => (
+              <div key={col.label}>
+                <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: '#ffffff', color: '#111827' }}>{col.label}</span>
+                <ul className="mt-3 space-y-1 text-lg sm:text-xl font-bold">
+                  {col.items.map((item) => (
+                    <li key={item.text}>
+                      {item.to ? (
+                        <Link to={item.to} className="hover:underline" style={{ color: '#ffffff' }}>{item.text}</Link>
+                      ) : item.href ? (
+                        <a href={item.href} className="hover:underline" style={{ color: '#ffffff' }}>{item.text}</a>
+                      ) : (
+                        <span>{item.text}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="text-gray-600 text-sm">
-                Tasks, teams and notifications in one place
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-3 text-sm">Product</h4>
-              <ul className="space-y-2">
-                <li><a href="#features" className="text-gray-600 hover:text-gray-900 text-sm">Features</a></li>
-                <li><a href="#pricing" className="text-gray-600 hover:text-gray-900 text-sm">Pricing</a></li>
-                <li><Link to="/login" className="text-gray-600 hover:text-gray-900 text-sm">Sign in</Link></li>
-              </ul>
-            </div>
+            ))}
           </div>
-          <div className="border-t border-gray-200 pt-8 text-center">
-            <p className="text-gray-500 text-sm">
-              © 2026 MeetTask. All rights reserved.
+
+          <div className="relative px-3 sm:px-8 select-none" aria-hidden="true">
+            <p
+              className="doodle-text whitespace-nowrap text-center"
+              style={{ fontSize: 'clamp(4rem, 19.5vw, 16rem)', lineHeight: 0.8, color: '#f4efe6', marginBottom: '-0.12em', maxWidth: 'none' }}
+            >
+              meettask
             </p>
+            <div className="absolute hidden sm:block" style={{ left: '6%', bottom: '20%', transform: 'rotate(-12deg)', color: '#111827' }}><ScribbleBuddy mood="happy" size={92} /></div>
+            <div className="absolute hidden sm:block" style={{ left: '41%', bottom: '44%', transform: 'rotate(8deg)', color: '#111827' }}><ScribbleBuddy mood="proud" size={84} /></div>
+            <div className="absolute hidden sm:block" style={{ right: '15%', bottom: '34%', transform: 'rotate(10deg)', color: '#111827' }}><ScribbleBuddy mood="sleepy" size={88} /></div>
           </div>
+
+          <p className="absolute top-4 right-4 sm:top-auto sm:bottom-3 text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: '#111827', color: '#ffffff' }}>
+            © 2026 MeetTask
+          </p>
         </div>
       </footer>
     </div>

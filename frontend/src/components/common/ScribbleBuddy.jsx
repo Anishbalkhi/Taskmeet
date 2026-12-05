@@ -93,9 +93,11 @@ const Mouth = ({ mood }) => {
 /**
  * mood: happy | focused | stressed | proud | sleepy | lost
  * Decorative by default; pass `label` to describe it to screen readers.
+ * `color` and `limb` override the mood colours (e.g. a white scribble on a coloured card).
  */
-const ScribbleBuddy = ({ mood = "happy", size = 72, label, className = "" }) => {
-    const cfg = MOODS[mood] || MOODS.happy;
+const ScribbleBuddy = ({ mood = "happy", size = 72, label, className = "", color, limb }) => {
+    const base = MOODS[mood] || MOODS.happy;
+    const cfg = { ...base, color: color || base.color, limb: limb || color || base.limb };
     const body = useMemo(() => scribblePath(7, 60, 68, 35, 32, 15), []);
     const cloud = useMemo(() => scribblePath(3, 60, 16, 13, 9, 6), []);
     const armsUp = cfg.arms === "up";
