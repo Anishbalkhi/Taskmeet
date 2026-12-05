@@ -50,6 +50,21 @@ export const describeDueDate = (dueDate, status) => {
     return { label, tone, fullDate: due.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) };
 };
 
+/** Counts for the summary tiles: open, due today, overdue and completed. */
+export const summarizeTasks = (tasks = []) => {
+    const today = startOfDay(new Date());
+    const summary = { total: tasks.length, open: 0, dueToday: 0, overdue: 0, completed: 0 };
+    tasks.forEach((task) => {
+        if (getStatus(task.status).value === "Completed") { summary.completed += 1; return; }
+        summary.open += 1;
+        if (!task.dueDate) return;
+        const days = Math.round((startOfDay(toLocalDate(task.dueDate)) - today) / 86400000);
+        if (days === 0) summary.dueToday += 1;
+        else if (days < 0) summary.overdue += 1;
+    });
+    return summary;
+};
+
 export const DUE_TONE_COLORS = {
     overdue: "var(--tone-red)",
     soon: "var(--tone-amber)",

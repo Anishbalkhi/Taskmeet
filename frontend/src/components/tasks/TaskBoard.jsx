@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X } from "lucide-react";
+import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, CircleDot, CalendarClock, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useTaskActions } from "../../context/TaskActionsContext";
 import {
     STATUS_OPTIONS, getStatus, getPriority, statusStyle, describeDueDate, DUE_TONE_COLORS,
-    avatarColor, initials, taskMatchesSearch,
+    avatarColor, initials, taskMatchesSearch, summarizeTasks,
 } from "./taskMeta";
 
 /* ---------- small building blocks ---------- */
@@ -183,6 +183,45 @@ const primaryBtn = { background: "var(--accent-primary)", color: "var(--text-inv
 const secondaryBtn = { background: "var(--bg-hover)", color: "var(--text-secondary)", border: "1px solid var(--border-primary)" };
 
 /* ---------- the board ---------- */
+
+/** Row of summary tiles above the task list: open, due today, overdue and progress. */
+const SummaryTiles = ({ tasks }) => {
+    const s = summarizeTasks(tasks);
+    const pct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
+    const tiles = [
+        { label: "Open", value: s.open, hint: `of ${s.total} total`, icon: CircleDot, tone: "var(--tone-blue)" },
+        { label: "Due today", value: s.dueToday, hint: s.dueToday ? "Finish these first" : "Nothing due today", icon: CalendarClock, tone: "var(--tone-amber)" },
+        { label: "Overdue", value: s.overdue, hint: s.overdue ? "Past the due date" : "All on schedule", icon: AlertTriangle, tone: "var(--tone-red)" },
+    ];
+    return (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" role="group" aria-label="Task summary">
+            {tiles.map(({ label, value, hint, icon: Icon, tone }) => (
+                <div key={label} className="rounded-2xl p-4 min-w-0" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium truncate" style={{ color: "var(--text-tertiary)" }}>{label}</span>
+                        <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${tone} 15%, transparent)`, color: tone }}>
+                            <Icon className="w-4 h-4" />
+                        </span>
+                    </div>
+                    <p className="text-3xl font-bold mt-2 leading-none" style={{ color: value && label === "Overdue" ? tone : "var(--text-primary)" }}>{value}</p>
+                    <p className="text-xs mt-2 truncate" style={{ color: "var(--text-tertiary)" }}>{hint}</p>
+                </div>
+            ))}
+            <div className="rounded-2xl p-4 min-w-0" style={{ background: "var(--accent-secondary)", color: "#111827" }}>
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold truncate">Completed</span>
+                    <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: "rgba(17,24,39,0.12)" }}>
+                        <CheckCircle2 className="w-4 h-4" />
+                    </span>
+                </div>
+                <p className="text-3xl font-bold mt-2 leading-none">{s.completed}<span className="text-sm font-semibold ml-1.5">{pct}%</span></p>
+                <div className="h-1.5 rounded-full mt-3 overflow-hidden" style={{ background: "rgba(17,24,39,0.15)" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks completed">
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#111827" }} />
+                </div>
+            </div>
+        </div>
+    );
+};
 
 /**
  * Shared list/grid view for My Tasks and Team Tasks.
@@ -366,6 +405,8 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                     </button>
                 )}
             </div>
+
+            {currentWorkspace && !loading && tasks.length > 0 && <SummaryTiles tasks={tasks} />}
 
             {currentWorkspace && (
                 <div className="rounded-lg p-2.5 sm:p-3 mb-4 flex flex-wrap items-center gap-2" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)" }}>
