@@ -9,6 +9,8 @@ import {
   removeMember
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
+import { extractMeetingTasks } from '../controllers/meetingController.js';
+import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -24,5 +26,14 @@ router.delete('/:id/members/:memberId', removeMember);
 // nested task routes under workspace
 router.post('/:id/tasks', createTask);
 router.get('/:id/tasks', getWorkspaceTasks);
+
+// Each read of meeting notes costs an AI call, so cap it per signed-in user
+const notesLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  message: 'You have read a lot of meeting notes this hour. Please try again later.',
+  keyBy: (req) => String(req.user._id),
+});
+router.post('/:id/meeting-notes/extract', notesLimit, extractMeetingTasks);
 
 export default router;

@@ -6,6 +6,7 @@ import { useRole } from "./RoleContext";
 import { useFeedback } from "../components/common/Feedback";
 import { createTask, updateTask, updateTaskStatus, deleteTask } from "../api/taskApi";
 import TaskModal from "../components/tasks/TaskModal";
+import MeetingNotesModal from "../components/tasks/MeetingNotesModal";
 import { getStatus } from "../components/tasks/taskMeta";
 
 const TaskActionsContext = createContext(null);
@@ -23,6 +24,7 @@ export const TaskActionsProvider = ({ children }) => {
     const [modal, setModal] = useState({ open: false, task: null });
     const [saving, setSaving] = useState(false);
     const [modalError, setModalError] = useState("");
+    const [notesOpen, setNotesOpen] = useState(false);
 
     const myId = String(user?.id || "");
     const isCreator = (task) => String(task.createdBy?.id || "") === myId;
@@ -43,6 +45,23 @@ export const TaskActionsProvider = ({ children }) => {
         setModalError("");
         setModal({ open: true, task: null });
     }, [currentWorkspace, navigate, toast]);
+
+    const openFromNotes = useCallback(() => {
+        if (!currentWorkspace) {
+            toast("Create or join a workspace before adding tasks.", "info");
+            navigate("/dashboard/create-workspace");
+            return;
+        }
+        setNotesOpen(true);
+    }, [currentWorkspace, navigate, toast]);
+
+    const closeNotes = useCallback(() => setNotesOpen(false), []);
+
+    const handleNotesCreated = useCallback((count, allCreated) => {
+        refreshTasks();
+        toast(`${count} task${count === 1 ? "" : "s"} created from your notes`);
+        if (allCreated) setNotesOpen(false);
+    }, [refreshTasks, toast]);
 
     const openEdit = useCallback((task) => {
         setModalError("");
@@ -100,7 +119,7 @@ export const TaskActionsProvider = ({ children }) => {
     }, [confirm, refreshTasks, toast]);
 
     return (
-        <TaskActionsContext.Provider value={{ openCreate, openEdit, changeStatus, removeTask, canEdit, canChangeStatus, canDelete }}>
+        <TaskActionsContext.Provider value={{ openCreate, openFromNotes, openEdit, changeStatus, removeTask, canEdit, canChangeStatus, canDelete }}>
             {children}
             <TaskModal
                 isOpen={modal.open}
@@ -110,6 +129,7 @@ export const TaskActionsProvider = ({ children }) => {
                 loading={saving}
                 error={modalError}
             />
+            <MeetingNotesModal isOpen={notesOpen} onClose={closeNotes} onCreated={handleNotesCreated} />
         </TaskActionsContext.Provider>
     );
 };

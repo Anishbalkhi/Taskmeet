@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X } from "lucide-react";
+import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, Sparkles } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useTaskActions } from "../../context/TaskActionsContext";
 import {
@@ -224,7 +224,7 @@ const SummaryTiles = ({ tasks }) => {
 const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) => {
     const navigate = useNavigate();
     const { currentWorkspace, workspaces, loading: workspaceLoading, taskLoading } = useWorkspace();
-    const { openCreate, canChangeStatus } = useTaskActions();
+    const { openCreate, openFromNotes, canChangeStatus } = useTaskActions();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [viewMode, setViewMode] = useState(() => {
@@ -394,9 +394,14 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                     <p className="text-xs sm:text-sm mt-0.5 truncate" style={{ color: "var(--text-tertiary)" }}>{subtitle}</p>
                 </div>
                 {currentWorkspace && (
-                    <button onClick={openCreate} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 hover:opacity-90" style={primaryBtn}>
-                        <Plus className="w-4 h-4" /> New task
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button onClick={openFromNotes} aria-label="Create tasks from meeting notes" title="Create tasks from meeting notes" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 hover:opacity-90" style={secondaryBtn}>
+                            <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">From notes</span>
+                        </button>
+                        <button onClick={openCreate} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
+                            <Plus className="w-4 h-4" /> New task
+                        </button>
+                    </div>
                 )}
             </div>
 

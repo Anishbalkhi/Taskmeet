@@ -1,6 +1,7 @@
-// Small in-memory request limiter for the sign-in and email endpoints.
-// Counts attempts per visitor and email address; resets after the window passes.
-const rateLimit = ({ windowMs, max, message }) => {
+// Small in-memory request limiter for the sign-in, email and AI endpoints.
+// Counts attempts per visitor and email address (or per whatever `keyBy` returns);
+// resets after the window passes.
+const rateLimit = ({ windowMs, max, message, keyBy }) => {
   const hits = new Map();
 
   const sweep = setInterval(() => {
@@ -13,7 +14,7 @@ const rateLimit = ({ windowMs, max, message }) => {
 
   return (req, res, next) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const key = `${req.ip}|${email}`;
+    const key = keyBy ? keyBy(req) : `${req.ip}|${email}`;
     const now = Date.now();
 
     let entry = hits.get(key);

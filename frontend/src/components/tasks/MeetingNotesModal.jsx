@@ -1,0 +1,303 @@
+import { useEffect, useState } from "react";
+import { X, Sparkles, AlertCircle, ArrowLeft, Plus } from "lucide-react";
+import { useWorkspace } from "../../context/WorkspaceContext";
+import { useAuth } from "../../context/AuthContext";
+import usePermission from "../../hooks/usePermission";
+import { getWorkspaceMembers } from "../../api/workspaceApi";
+import { extractMeetingTasks, createTask } from "../../api/taskApi";
+import { PRIORITY_OPTIONS } from "./taskMeta";
+
+const MAX_NOTES = 20000;
+
+const EXAMPLE = `Weekly sync, Monday
+
+- Priya to send the client proposal by Friday
+- Rahul will fix the login bug, urgent
+- Book the venue for the offsite
+- Decided to move the launch to next month`;
+
+const localToday = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const inputStyle = {
+    background: "var(--input-bg)",
+    border: "1px solid var(--input-border)",
+    color: "var(--text-primary)",
+};
+
+/**
+ * Paste meeting notes, review the tasks found in them, then create the ones you keep.
+ * onCreated(count) runs after at least one task was created.
+ */
+const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
+    const { currentWorkspace } = useWorkspace();
+    const { user } = useAuth();
+    const canAssignOthers = usePermission("assignTask");
+    const myId = String(user?.id || "");
+
+    const [step, setStep] = useState("notes"); // notes | review
+    const [notes, setNotes] = useState("");
+    const [rows, setRows] = useState([]);
+    const [method, setMethod] = useState("ai");
+    const [members, setMembers] = useState([]);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        if (!isOpen) return;
+        setStep("notes");
+        setNotes("");
+        setRows([]);
+        setError("");
+        setBusy(false);
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen || !currentWorkspace) return;
+        let cancelled = false;
+        getWorkspaceMembers(currentWorkspace.id)
+            .then((res) => {
+                if (cancelled) return;
+                setMembers((res.data.data || []).map((m) => ({ id: String(m.id), name: m.name || m.email })));
+            })
+            .catch(() => !cancelled && setMembers([]));
+        return () => { cancelled = true; };
+    }, [isOpen, currentWorkspace]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e) => { if (e.key === "Escape" && !busy) onClose(); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [isOpen, busy, onClose]);
+
+    if (!isOpen) return null;
+
+    const findTasks = async () => {
+        if (!notes.trim()) { setError("Paste your meeting notes first."); return; }
+        setBusy(true);
+        setError("");
+        try {
+            const res = await extractMeetingTasks(currentWorkspace.id, notes, localToday());
+            const found = res.data.data.tasks || [];
+            setMethod(res.data.data.method);
+            if (found.length === 0) {
+                setError("No action items found in these notes. Try writing each one on its own line, for example \"Priya to send the proposal by Friday\".");
+                return;
+            }
+            setRows(found.map((t, i) => ({ ...t, key: i, selected: true, assignedTo: t.assignedTo || "", dueDate: t.dueDate || "" })));
+            setStep("review");
+        } catch (err) {
+            setError(err.response?.data?.message || (err.code === "ECONNABORTED"
+                ? "Reading the notes took too long. Try again, or paste a shorter part."
+                : "Could not read the notes. Please try again."));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const updateRow = (key, changes) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...changes } : r)));
+
+    const selected = rows.filter((r) => r.selected);
+    const untitled = selected.some((r) => !r.title.trim());
+
+    const createSelected = async () => {
+        setBusy(true);
+        setError("");
+        let created = 0;
+        const failed = [];
+        // One at a time so a failure tells us exactly which task it was
+        for (const row of selected) {
+            try {
+                await createTask(currentWorkspace.id, {
+                    title: row.title.trim(),
+                    description: row.description,
+                    priority: row.priority,
+                    status: "Todo",
+                    dueDate: row.dueDate,
+                    assignedTo: row.assignedTo || null,
+                });
+                created += 1;
+                updateRow(row.key, { selected: false, done: true });
+            } catch (err) {
+                failed.push(`"${row.title}" (${err.response?.data?.message || "could not be created"})`);
+            }
+        }
+        setBusy(false);
+        if (created > 0) onCreated(created, failed.length === 0);
+        if (failed.length) {
+            setError(`${created} created. Not created: ${failed.join("; ")}`);
+        }
+    };
+
+    const assigneeOptions = canAssignOthers ? members : members.filter((m) => m.id === myId);
+
+    return (
+        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm" onClick={() => !busy && onClose()}>
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="notes-modal-title"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full sm:max-w-3xl max-h-[92vh] overflow-hidden flex flex-col rounded-t-2xl sm:rounded-2xl"
+                style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-primary)", boxShadow: "var(--shadow-xl)" }}
+            >
+                <div className="px-5 sm:px-6 py-4 flex items-center justify-between shrink-0" style={{ borderBottom: "1px solid var(--border-primary)" }}>
+                    <div className="min-w-0">
+                        <h2 id="notes-modal-title" className="text-base font-semibold flex items-center gap-2" style={{ color: "var(--text-primary)" }}>
+                            <Sparkles className="w-4 h-4" /> Tasks from meeting notes
+                        </h2>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                            {step === "notes" ? "Step 1 of 2: paste the notes" : "Step 2 of 2: review before creating"}
+                        </p>
+                    </div>
+                    <button onClick={onClose} disabled={busy} aria-label="Close" className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-tertiary)" }}>
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+                    {step === "notes" ? (
+                        <>
+                            <label htmlFor="meeting-notes" className="block text-sm font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                                Meeting notes or transcript
+                            </label>
+                            <textarea
+                                id="meeting-notes"
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value.slice(0, MAX_NOTES))}
+                                rows={12}
+                                autoFocus
+                                placeholder={EXAMPLE}
+                                className="w-full px-3 py-2.5 text-sm rounded-lg focus:outline-none"
+                                style={{ ...inputStyle, resize: "vertical" }}
+                            />
+                            <div className="flex items-center justify-between mt-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+                                <span>Nothing is created until you review the list.</span>
+                                <span style={{ fontFamily: "var(--font-mono)" }}>{notes.length}/{MAX_NOTES}</span>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            {method === "basic" && (
+                                <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "var(--bg-tertiary)", color: "var(--text-tertiary)" }}>
+                                    Read with the basic line-by-line reader, so check owners and dates carefully.
+                                </p>
+                            )}
+                            <ul className="space-y-3">
+                                {rows.map((row) => (
+                                    <li key={row.key} className="rounded-lg p-3" style={{ border: "1px solid var(--border-primary)", opacity: row.selected ? 1 : 0.55 }}>
+                                        <div className="flex items-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                checked={row.selected}
+                                                disabled={row.done || busy}
+                                                onChange={(e) => updateRow(row.key, { selected: e.target.checked })}
+                                                aria-label={`Create task: ${row.title}`}
+                                                className="mt-2.5 w-4 h-4 shrink-0"
+                                            />
+                                            <div className="flex-1 min-w-0">
+                                                <input
+                                                    type="text"
+                                                    value={row.title}
+                                                    disabled={row.done || busy}
+                                                    onChange={(e) => updateRow(row.key, { title: e.target.value })}
+                                                    aria-label="Task name"
+                                                    maxLength={200}
+                                                    className="w-full px-3 py-2 text-sm font-medium rounded-lg focus:outline-none"
+                                                    style={inputStyle}
+                                                />
+                                                {row.description && (
+                                                    <p className="text-xs mt-1.5" style={{ color: "var(--text-tertiary)" }}>{row.description}</p>
+                                                )}
+                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
+                                                    <select
+                                                        value={row.assignedTo}
+                                                        disabled={row.done || busy}
+                                                        onChange={(e) => updateRow(row.key, { assignedTo: e.target.value })}
+                                                        aria-label="Assignee"
+                                                        className="px-2.5 py-2 text-xs rounded-lg focus:outline-none min-w-0"
+                                                        style={inputStyle}
+                                                    >
+                                                        <option value="">Unassigned</option>
+                                                        {assigneeOptions.map((m) => (
+                                                            <option key={m.id} value={m.id}>{m.name}{m.id === myId ? " (you)" : ""}</option>
+                                                        ))}
+                                                    </select>
+                                                    <input
+                                                        type="date"
+                                                        value={row.dueDate}
+                                                        disabled={row.done || busy}
+                                                        onChange={(e) => updateRow(row.key, { dueDate: e.target.value })}
+                                                        aria-label="Due date"
+                                                        className="px-2.5 py-2 text-xs rounded-lg focus:outline-none min-w-0"
+                                                        style={{ ...inputStyle, colorScheme: "light dark" }}
+                                                    />
+                                                    <select
+                                                        value={row.priority}
+                                                        disabled={row.done || busy}
+                                                        onChange={(e) => updateRow(row.key, { priority: e.target.value })}
+                                                        aria-label="Priority"
+                                                        className="px-2.5 py-2 text-xs rounded-lg focus:outline-none min-w-0"
+                                                        style={inputStyle}
+                                                    >
+                                                        {PRIORITY_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label} priority</option>)}
+                                                    </select>
+                                                </div>
+                                                {row.done && <p className="text-xs mt-1.5" style={{ color: "var(--tone-green)" }}>Created</p>}
+                                            </div>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                            {!canAssignOthers && (
+                                <p className="text-xs mt-3" style={{ color: "var(--text-muted)" }}>
+                                    Only admins and managers can assign tasks to others, so you can assign these to yourself or leave them unassigned.
+                                </p>
+                            )}
+                        </>
+                    )}
+                </div>
+
+                {error && (
+                    <div role="alert" className="mx-5 sm:mx-6 mb-3 px-3 py-2 rounded-lg text-sm flex items-start gap-2" style={{ background: "rgba(239,68,68,0.1)", color: "var(--tone-red)", border: "1px solid rgba(239,68,68,0.3)" }}>
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{error}</span>
+                    </div>
+                )}
+
+                <div className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3 shrink-0" style={{ borderTop: "1px solid var(--border-primary)" }}>
+                    {step === "review" ? (
+                        <button type="button" onClick={() => { setStep("notes"); setError(""); }} disabled={busy} className="px-3 py-2 text-sm rounded-lg font-medium flex items-center gap-1.5 hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-secondary)" }}>
+                            <ArrowLeft className="w-4 h-4" /> Back to notes
+                        </button>
+                    ) : <span />}
+                    <div className="flex items-center gap-3">
+                        <button type="button" onClick={onClose} disabled={busy} className="px-4 py-2 text-sm rounded-lg font-medium hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-secondary)" }}>
+                            {rows.some((r) => r.done) ? "Close" : "Cancel"}
+                        </button>
+                        {step === "notes" ? (
+                            <button type="button" onClick={findTasks} disabled={busy || !notes.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                                {busy
+                                    ? <span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
+                                    : <Sparkles className="w-4 h-4" />}
+                                {busy ? "Reading notes…" : "Find tasks"}
+                            </button>
+                        ) : (
+                            <button type="button" onClick={createSelected} disabled={busy || selected.length === 0 || untitled} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                                {busy
+                                    ? <span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
+                                    : <Plus className="w-4 h-4" />}
+                                {busy ? "Creating…" : `Create ${selected.length} task${selected.length === 1 ? "" : "s"}`}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default MeetingNotesModal;
