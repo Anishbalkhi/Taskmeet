@@ -223,7 +223,7 @@ const Profile = () => {
                                 <button
                                     type="button"
                                     title="Change avatar (coming soon)"
-                                    className="absolute bottom-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition-all"
+                                    className="no-touch-min absolute bottom-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition-all"
                                     style={{ background: "var(--bg-elevated)", border: "1.5px solid var(--border-primary)" }}
                                 >
                                     <Camera className="w-3 h-3" style={{ color: "var(--text-secondary)" }} />
@@ -494,7 +494,7 @@ const Profile = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => setNotifications(n => ({ ...n, [key]: !n[key] }))}
-                                                    className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-all"
+                                                    className="no-touch-min relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-all"
                                                     style={{ background: on ? "var(--accent-primary)" : "var(--bg-active)" }}
                                                 >
                                                     <span

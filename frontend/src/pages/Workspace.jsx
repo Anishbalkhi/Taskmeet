@@ -248,13 +248,13 @@ const WorkspaceSettings = () => {
                                                     key={member.id || i}
                                                     className="flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors group"
                                                 >
-                                                    <div className="flex items-center gap-4">
-                                                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm" style={{ background: avatarColor(member.email || member.name) }}>
+                                                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                                        <div className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white font-semibold text-sm" style={{ background: avatarColor(member.email || member.name) }}>
                                                             {initials(member.name || member.email)}
                                                         </div>
-                                                        <div>
+                                                        <div className="min-w-0">
                                                             <p className="font-medium text-gray-900">{member.name || member.email}</p>
-                                                            <p className="text-xs text-gray-500">{member.email}</p>
+                                                            <p className="text-xs text-gray-500 break-all">{member.email}</p>
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-3">

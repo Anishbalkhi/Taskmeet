@@ -219,20 +219,20 @@ const Notifications = () => {
     ];
 
     return (
-        <div className="min-h-screen p-6" style={{ background: "var(--bg-secondary)" }}>
+        <div className="min-h-screen p-4 sm:p-6" style={{ background: "var(--bg-secondary)" }}>
             <div className="max-w-2xl mx-auto">
 
                 {/* Header */}
-                <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-3 mb-6">
+                    <div className="flex items-center gap-3 min-w-0">
                         <div
-                            className="w-10 h-10 rounded-xl flex items-center justify-center"
+                            className="w-10 h-10 rounded-xl hidden min-[360px]:flex items-center justify-center shrink-0"
                             style={{ background: "var(--accent-primary)" }}
                         >
                             <Bell className="w-5 h-5" style={{ color: "var(--text-inverse)" }} />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold" style={{ color: "var(--text-primary)" }}>
+                            <h1 className="text-xl font-bold truncate" style={{ color: "var(--text-primary)" }}>
                                 Notifications
                             </h1>
                             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -241,22 +241,24 @@ const Notifications = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         <button
                             onClick={() => fetchNotifications()}
                             className="p-2 rounded-lg text-xs transition-colors"
                             style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}
                             title="Refresh"
+                            aria-label="Refresh notifications"
                         >
                             ↻
                         </button>
                         {unreadCount > 0 && (
                             <button
                                 onClick={markAllRead}
-                                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors"
+                                aria-label="Mark all read"
+                                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
                                 style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}
                             >
-                                <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+                                <CheckCheck className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Mark all read</span>
                             </button>
                         )}
                     </div>

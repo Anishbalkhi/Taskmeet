@@ -28,9 +28,19 @@ const useDismiss = (open, onClose) => {
 
 const menuStyle = { background: "var(--bg-elevated)", border: "1px solid var(--border-primary)", boxShadow: "var(--shadow-xl)" };
 
+// True when a menu of the given height would not fit under its button.
+// On phones the fixed bottom bar covers the last ~72px of the screen.
+const opensUp = (wrapper, menuHeight) => {
+    if (!wrapper) return false;
+    const rect = wrapper.getBoundingClientRect();
+    const covered = window.innerWidth < 768 ? 72 : 8;
+    return window.innerHeight - covered - rect.bottom < menuHeight && rect.top > menuHeight;
+};
+
 export const StatusMenu = ({ task, editable }) => {
     const { changeStatus } = useTaskActions();
     const [open, setOpen] = useState(false);
+    const [up, setUp] = useState(false);
     const ref = useDismiss(open, () => setOpen(false));
     const status = getStatus(task.status);
 
@@ -41,7 +51,7 @@ export const StatusMenu = ({ task, editable }) => {
     return (
         <div className="relative" ref={ref}>
             <button
-                onClick={() => setOpen((o) => !o)}
+                onClick={() => { setUp(opensUp(ref.current, 190)); setOpen((o) => !o); }}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Status: ${status.label}. Change status`}
@@ -51,7 +61,7 @@ export const StatusMenu = ({ task, editable }) => {
                 {status.label} <ChevronDown className="w-3 h-3" />
             </button>
             {open && (
-                <div role="menu" className="absolute top-full left-0 mt-1 rounded-lg z-30 py-1 min-w-[150px]" style={menuStyle}>
+                <div role="menu" className={`absolute left-0 rounded-lg z-30 py-1 min-w-[150px] ${up ? "bottom-full mb-1" : "top-full mt-1"}`} style={menuStyle}>
                     {STATUS_OPTIONS.map((opt) => (
                         <button
                             key={opt.value}
@@ -73,6 +83,7 @@ export const StatusMenu = ({ task, editable }) => {
 export const TaskMenu = ({ task, align = "right" }) => {
     const { openEdit, removeTask, canEdit, canDelete } = useTaskActions();
     const [open, setOpen] = useState(false);
+    const [up, setUp] = useState(false);
     const ref = useDismiss(open, () => setOpen(false));
     const editable = canEdit(task);
     const deletable = canDelete(task);
@@ -81,7 +92,7 @@ export const TaskMenu = ({ task, align = "right" }) => {
     return (
         <div className="relative" ref={ref}>
             <button
-                onClick={() => setOpen((o) => !o)}
+                onClick={() => { setUp(opensUp(ref.current, 110)); setOpen((o) => !o); }}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Actions for ${task.title}`}
@@ -91,7 +102,7 @@ export const TaskMenu = ({ task, align = "right" }) => {
                 <MoreHorizontal className="w-4 h-4" />
             </button>
             {open && (
-                <div role="menu" className={`absolute top-full mt-1 rounded-lg z-30 py-1 min-w-[140px] ${align === "right" ? "right-0" : "left-0"}`} style={menuStyle}>
+                <div role="menu" className={`absolute rounded-lg z-30 py-1 min-w-[140px] ${up ? "bottom-full mb-1" : "top-full mt-1"} ${align === "right" ? "right-0" : "left-0"}`} style={menuStyle}>
                     {editable && (
                         <button role="menuitem" onClick={() => { setOpen(false); openEdit(task); }} className="w-full px-3 py-2 text-left text-sm flex items-center gap-2 hover:bg-[var(--bg-hover)]" style={{ color: "var(--text-secondary)" }}>
                             <Pencil className="w-3.5 h-3.5" /> Edit
@@ -323,7 +334,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
         content = (
             <div className="rounded-xl" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
                 <div
-                    className={`hidden md:grid gap-3 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide rounded-t-xl ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}
+                    className={`hidden lg:grid gap-3 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide rounded-t-xl ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}
                     style={{ background: "var(--bg-tertiary)", borderBottom: "1px solid var(--border-primary)", color: "var(--text-tertiary)" }}
                 >
                     <div>Task</div>
@@ -337,7 +348,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                     {filtered.map((task) => (
                         <li key={task.id} className="transition-colors hover:bg-[var(--bg-hover)]" style={{ borderBottom: "1px solid var(--border-primary)" }}>
                             {/* Desktop row */}
-                            <div className={`hidden md:grid gap-3 px-4 py-3 items-center ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}>
+                            <div className={`hidden lg:grid gap-3 px-4 py-3 items-center ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}>
                                 <div className="min-w-0"><TaskTitle task={task} /></div>
                                 {showAssignee && <div className="min-w-0"><PersonChip person={task.assignedTo} /></div>}
                                 <div><StatusMenu task={task} editable={canChangeStatus(task)} /></div>
@@ -346,7 +357,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                                 <div className="flex justify-end"><TaskMenu task={task} /></div>
                             </div>
                             {/* Mobile row */}
-                            <div className="md:hidden px-4 py-3">
+                            <div className="lg:hidden px-4 py-3">
                                 <div className="flex items-start gap-2">
                                     <div className="flex-1 min-w-0"><TaskTitle task={task} /></div>
                                     <TaskMenu task={task} />
@@ -406,8 +417,8 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
 
     return (
         <div className="p-4 sm:p-6 max-w-6xl mx-auto">
-            <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div className="min-w-[10rem] flex-1">
                     <h1 className="text-xl sm:text-2xl font-bold truncate" style={{ color: "var(--text-primary)" }}>{title}</h1>
                     <p className="text-xs sm:text-sm mt-0.5 truncate" style={{ color: "var(--text-tertiary)" }}>{subtitle}</p>
                 </div>

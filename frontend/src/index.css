@@ -1994,9 +1994,8 @@ select option {
     .xs\:block  { display: block  !important; }
 }
 
-/* Fix: prevent any element from causing horizontal overflow */
+/* A blanket max-width here used to cancel every Tailwind max-w-* class (login card, dialogs, page widths). */
 * {
-    max-width: 100%;
     box-sizing: border-box;
 }
 
@@ -2062,7 +2061,7 @@ img, video, iframe, canvas, svg {
     }
 
     /* Form inputs full width on mobile */
-    input, select, textarea {
+    input:not([type='checkbox']):not([type='radio']), select, textarea {
         width: 100%;
     }
 
@@ -2103,7 +2102,8 @@ img, video, iframe, canvas, svg {
    TOUCH-FRIENDLY BUTTON SIZES
    ========================================== */
 @media (max-width: 640px) {
-    button, a[role="button"], [type="submit"] {
+    /* .no-touch-min: small fixed-size controls (toggle switches, avatar badge) keep their own size */
+    button:not(.no-touch-min), a[role="button"], [type="submit"]:not(.no-touch-min) {
         min-height: 40px;
         min-width: 40px;
     }
