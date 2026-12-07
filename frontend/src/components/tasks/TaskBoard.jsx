@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, Sparkles } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, Sparkles, FileText } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useTaskActions } from "../../context/TaskActionsContext";
 import {
@@ -28,7 +28,7 @@ const useDismiss = (open, onClose) => {
 
 const menuStyle = { background: "var(--bg-elevated)", border: "1px solid var(--border-primary)", boxShadow: "var(--shadow-xl)" };
 
-const StatusMenu = ({ task, editable }) => {
+export const StatusMenu = ({ task, editable }) => {
     const { changeStatus } = useTaskActions();
     const [open, setOpen] = useState(false);
     const ref = useDismiss(open, () => setOpen(false));
@@ -70,7 +70,7 @@ const StatusMenu = ({ task, editable }) => {
     );
 };
 
-const TaskMenu = ({ task, align = "right" }) => {
+export const TaskMenu = ({ task, align = "right" }) => {
     const { openEdit, removeTask, canEdit, canDelete } = useTaskActions();
     const [open, setOpen] = useState(false);
     const ref = useDismiss(open, () => setOpen(false));
@@ -108,7 +108,7 @@ const TaskMenu = ({ task, align = "right" }) => {
     );
 };
 
-const PersonChip = ({ person }) => {
+export const PersonChip = ({ person }) => {
     if (!person) return <span className="text-xs" style={{ color: "var(--text-muted)" }}>Unassigned</span>;
     const name = person.name || person.email;
     return (
@@ -130,7 +130,7 @@ const PriorityTag = ({ value }) => {
     );
 };
 
-const DueTag = ({ task }) => {
+export const DueTag = ({ task }) => {
     const due = describeDueDate(task.dueDate, task.status);
     if (!due) return <span className="text-xs" style={{ color: "var(--text-muted)" }}>No date</span>;
     return (
@@ -140,18 +140,36 @@ const DueTag = ({ task }) => {
     );
 };
 
-const TaskTitle = ({ task }) => {
+// Small "from <meeting>" link under a task that was created from meeting notes
+const MeetingLink = ({ meeting }) => (
+    <Link
+        to={`/dashboard/meetings/${meeting.id}`}
+        className="mt-0.5 flex items-center gap-1 text-[11px] hover:underline min-w-0"
+        style={{ color: "var(--text-muted)" }}
+        title={`From the meeting "${meeting.title}"`}
+    >
+        <FileText className="w-3 h-3 shrink-0" /> <span className="truncate">{meeting.title}</span>
+    </Link>
+);
+
+export const TaskTitle = ({ task, showMeeting = true }) => {
     const { openEdit, canEdit } = useTaskActions();
     const done = getStatus(task.status).value === "Completed";
     const style = {
         color: done ? "var(--text-tertiary)" : "var(--text-primary)",
         textDecoration: done ? "line-through" : "none",
     };
-    if (!canEdit(task)) return <span className="text-sm font-medium line-clamp-2" style={style}>{task.title || "Untitled task"}</span>;
     return (
-        <button onClick={() => openEdit(task)} className="text-left text-sm font-medium line-clamp-2 hover:underline" style={style}>
-            {task.title || "Untitled task"}
-        </button>
+        <div className="min-w-0">
+            {canEdit(task) ? (
+                <button onClick={() => openEdit(task)} className="text-left text-sm font-medium line-clamp-2 hover:underline" style={style}>
+                    {task.title || "Untitled task"}
+                </button>
+            ) : (
+                <span className="text-sm font-medium line-clamp-2" style={style}>{task.title || "Untitled task"}</span>
+            )}
+            {showMeeting && task.meeting && <MeetingLink meeting={task.meeting} />}
+        </div>
     );
 };
 

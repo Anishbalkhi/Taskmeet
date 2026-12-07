@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { X, Sparkles, AlertCircle, ArrowLeft, Plus } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useAuth } from "../../context/AuthContext";
 import usePermission from "../../hooks/usePermission";
 import { getWorkspaceMembers } from "../../api/workspaceApi";
 import { extractMeetingTasks, createTask } from "../../api/taskApi";
-import { PRIORITY_OPTIONS } from "./taskMeta";
+import { createMeeting, getMeetings } from "../../api/meetingApi";
+import { PRIORITY_OPTIONS, getStatus } from "./taskMeta";
 
 const MAX_NOTES = 20000;
 
@@ -22,6 +24,9 @@ const localToday = () => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+const defaultMeetingTitle = () =>
+    `Meeting on ${new Date().toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" })}`;
+
 const inputStyle = {
     background: "var(--input-bg)",
     border: "1px solid var(--input-border)",
@@ -30,10 +35,11 @@ const inputStyle = {
 
 /**
  * Paste meeting notes, review the tasks found in them, then create the ones you keep.
- * onCreated(count) runs after at least one task was created.
+ * The meeting is saved too, so every task links back to it.
+ * onCreated(count, allCreated, meetingId) runs after at least one task was created.
  */
 const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
-    const { currentWorkspace } = useWorkspace();
+    const { currentWorkspace, tasks: workspaceTasks } = useWorkspace();
     const { user } = useAuth();
     const canAssignOthers = usePermission("assignTask");
     const myId = String(user?.id || "");
@@ -45,6 +51,9 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     const [members, setMembers] = useState([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [meetingTitle, setMeetingTitle] = useState("");
+    const [meetingId, setMeetingId] = useState(null); // set once the meeting is saved, reused on retry
+    const [lastMeeting, setLastMeeting] = useState(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -53,7 +62,20 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         setRows([]);
         setError("");
         setBusy(false);
+        setMeetingTitle(defaultMeetingTitle());
+        setMeetingId(null);
     }, [isOpen]);
+
+    // The previous meeting, to remind people what is still open from it
+    useEffect(() => {
+        if (!isOpen || !currentWorkspace) return;
+        let cancelled = false;
+        setLastMeeting(null);
+        getMeetings(currentWorkspace.id)
+            .then((res) => !cancelled && setLastMeeting((res.data.data || [])[0] || null))
+            .catch(() => { /* the reminder is optional */ });
+        return () => { cancelled = true; };
+    }, [isOpen, currentWorkspace]);
 
     useEffect(() => {
         if (!isOpen || !currentWorkspace) return;
@@ -109,6 +131,20 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         setError("");
         let created = 0;
         const failed = [];
+
+        let savedMeetingId = meetingId;
+        if (!savedMeetingId) {
+            try {
+                const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes);
+                savedMeetingId = res.data.data.id;
+                setMeetingId(savedMeetingId);
+            } catch (err) {
+                setBusy(false);
+                setError(err.response?.data?.message || "Could not save the meeting. Please try again.");
+                return;
+            }
+        }
+
         // One at a time so a failure tells us exactly which task it was
         for (const row of selected) {
             try {
@@ -119,6 +155,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                     status: "Todo",
                     dueDate: row.dueDate,
                     assignedTo: row.assignedTo || null,
+                    meeting: savedMeetingId,
                 });
                 created += 1;
                 updateRow(row.key, { selected: false, done: true });
@@ -127,11 +164,15 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
             }
         }
         setBusy(false);
-        if (created > 0) onCreated(created, failed.length === 0);
+        if (created > 0) onCreated(created, failed.length === 0, savedMeetingId);
         if (failed.length) {
             setError(`${created} created. Not created: ${failed.join("; ")}`);
         }
     };
+
+    const stillOpen = lastMeeting
+        ? (workspaceTasks || []).filter((t) => t.meeting?.id === lastMeeting.id && getStatus(t.status).value !== "Completed")
+        : [];
 
     const assigneeOptions = canAssignOthers ? members : members.filter((m) => m.id === myId);
 
@@ -162,6 +203,24 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                 <div className="flex-1 overflow-y-auto p-5 sm:p-6">
                     {step === "notes" ? (
                         <>
+                            {stillOpen.length > 0 && (
+                                <div className="rounded-lg p-3 mb-4" style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-primary)" }}>
+                                    <p className="text-xs font-semibold mb-1.5" style={{ color: "var(--text-secondary)" }}>
+                                        Still open from "{lastMeeting.title}" ({stillOpen.length})
+                                    </p>
+                                    <ul className="space-y-1">
+                                        {stillOpen.slice(0, 5).map((t) => (
+                                            <li key={t.id} className="text-xs flex items-center gap-2 min-w-0" style={{ color: "var(--text-tertiary)" }}>
+                                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--tone-amber)" }} />
+                                                <span className="truncate">{t.title}{t.assignedTo ? ` · ${t.assignedTo.name}` : ""}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <Link to={`/dashboard/meetings/${lastMeeting.id}`} onClick={onClose} className="inline-block text-xs mt-2 underline underline-offset-2" style={{ color: "var(--text-secondary)" }}>
+                                        {stillOpen.length > 5 ? `See all ${stillOpen.length}` : "Open that meeting"}
+                                    </Link>
+                                </div>
+                            )}
                             <label htmlFor="meeting-notes" className="block text-sm font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
                                 Meeting notes or transcript
                             </label>
@@ -187,6 +246,19 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                                     Read with the basic line-by-line reader, so check owners and dates carefully.
                                 </p>
                             )}
+                            <label htmlFor="meeting-title" className="block text-sm font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                                Meeting name
+                            </label>
+                            <input
+                                id="meeting-title"
+                                type="text"
+                                value={meetingTitle}
+                                disabled={busy || !!meetingId}
+                                onChange={(e) => setMeetingTitle(e.target.value)}
+                                maxLength={120}
+                                className="w-full px-3 py-2 text-sm rounded-lg focus:outline-none mb-4"
+                                style={inputStyle}
+                            />
                             <ul className="space-y-3">
                                 {rows.map((row) => (
                                     <li key={row.key} className="rounded-lg p-3" style={{ border: "1px solid var(--border-primary)", opacity: row.selected ? 1 : 0.55 }}>
@@ -286,7 +358,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                                 {busy ? "Reading notes…" : "Find tasks"}
                             </button>
                         ) : (
-                            <button type="button" onClick={createSelected} disabled={busy || selected.length === 0 || untitled} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                            <button type="button" onClick={createSelected} disabled={busy || selected.length === 0 || untitled || !meetingTitle.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
                                 {busy
                                     ? <span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
                                     : <Plus className="w-4 h-4" />}

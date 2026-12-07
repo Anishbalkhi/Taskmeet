@@ -1,10 +1,11 @@
 import { Link, useLocation } from "react-router-dom";
-import { CheckSquare, Users, Building2, Sparkles, Plus, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { CheckSquare, Users, Building2, Sparkles, Plus, PanelLeftClose, PanelLeftOpen, FileText } from "lucide-react";
 import { useTaskActions } from "../../context/TaskActionsContext";
 
 const NAV_ITEMS = [
     { icon: CheckSquare, label: "My Tasks", short: "My tasks", path: "/dashboard/home", match: ["/dashboard", "/dashboard/home"] },
     { icon: Users, label: "Team Tasks", short: "Team", path: "/dashboard/team", match: ["/dashboard/team"] },
+    { icon: FileText, label: "Meetings", short: "Meetings", path: "/dashboard/meetings", match: ["/dashboard/meetings"], nested: true },
 ];
 
 const SETTINGS_ITEM = { icon: Building2, label: "Workspace settings", path: "/dashboard/workspace", match: ["/dashboard/workspace"] };
@@ -39,7 +40,11 @@ const NavLink = ({ item, active, expanded }) => (
 const Sidebar = ({ expanded, onToggle }) => {
     const location = useLocation();
     const { openCreate } = useTaskActions();
-    const isActive = (item) => item.match.includes(location.pathname.replace(/\/$/, ""));
+    const isActive = (item) => {
+        const path = location.pathname.replace(/\/$/, "");
+        // "nested" items stay highlighted on their sub-pages, e.g. a single meeting
+        return item.match.includes(path) || (item.nested && path.startsWith(`${item.path}/`));
+    };
 
     return (
         <>
@@ -93,7 +98,7 @@ const Sidebar = ({ expanded, onToggle }) => {
                 style={{ background: "var(--bg-primary)", borderTop: "1px solid var(--border-primary)", paddingBottom: "env(safe-area-inset-bottom)" }}
                 aria-label="Main navigation"
             >
-                <div className="grid grid-cols-4 px-2 py-1.5">
+                <div className="grid grid-cols-5 px-1 py-1.5">
                     {NAV_ITEMS.map((item) => {
                         const active = isActive(item);
                         return (

@@ -9,7 +9,7 @@ import {
   removeMember
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
-import { extractMeetingTasks } from '../controllers/meetingController.js';
+import { extractMeetingTasks, createMeeting, getMeetings, getMeeting, deleteMeeting } from '../controllers/meetingController.js';
 import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
@@ -35,5 +35,10 @@ const notesLimit = rateLimit({
   keyBy: (req) => String(req.user._id),
 });
 router.post('/:id/meeting-notes/extract', notesLimit, extractMeetingTasks);
+
+router.post('/:id/meetings', createMeeting);
+router.get('/:id/meetings', getMeetings);
+router.get('/:id/meetings/:meetingId', getMeeting);
+router.delete('/:id/meetings/:meetingId', deleteMeeting);
 
 export default router;

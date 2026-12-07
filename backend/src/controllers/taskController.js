@@ -1,6 +1,7 @@
 import Task from '../models/Task.js';
 import Workspace from '../models/Workspace.js';
 import Notification from '../models/Notification.js';
+import Meeting from '../models/Meeting.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 
@@ -25,7 +26,7 @@ const canManageTask = (task, member, userId) =>
   );
 
 const populateTask = (query) =>
-  query.populate('assignedTo', 'name email').populate('createdBy', 'name email');
+  query.populate('assignedTo', 'name email').populate('createdBy', 'name email').populate('meeting', 'title');
 
 // Tells a user they were given a task. Never blocks the request if it fails.
 const notifyAssignee = async (task, workspace, actor, recipientId) => {
@@ -50,8 +51,15 @@ export const createTask = asyncHandler(async (req, res, next) => {
   const requester = findMember(workspace, req.user._id);
   if (!requester) return next(new ErrorResponse('Not a member of this workspace', 403));
 
-  const { title, description, status, priority, dueDate, assignedTo } = req.body;
+  const { title, description, status, priority, dueDate, assignedTo, meeting } = req.body;
   if (typeof title !== 'string' || !title.trim()) return next(new ErrorResponse('Task title is required', 400));
+
+  if (meeting) {
+    const found = typeof meeting === 'string' && /^[a-f\d]{24}$/i.test(meeting)
+      ? await Meeting.exists({ _id: meeting, workspace: workspace._id })
+      : null;
+    if (!found) return next(new ErrorResponse('That meeting does not belong to this workspace', 400));
+  }
 
   if (assignedTo) {
     if (!findMember(workspace, assignedTo)) {
@@ -72,6 +80,7 @@ export const createTask = asyncHandler(async (req, res, next) => {
     workspace: req.params.id,
     assignedTo: assignedTo || null,
     createdBy: req.user._id,
+    meeting: meeting || null,
   });
 
   if (assignedTo && String(assignedTo) !== String(req.user._id)) {
@@ -92,6 +101,7 @@ export const getWorkspaceTasks = asyncHandler(async (req, res, next) => {
   const tasks = await Task.find({ workspace: req.params.id })
     .populate('assignedTo', 'name email')
     .populate('createdBy', 'name email')
+    .populate('meeting', 'title')
     .sort({ created_at: -1 });
 
   res.json({ success: true, data: tasks.map(formatTask) });
@@ -108,6 +118,7 @@ export const getUserTasks = asyncHandler(async (req, res) => {
     .populate('workspace', 'name')
     .populate('assignedTo', 'name email')
     .populate('createdBy', 'name email')
+    .populate('meeting', 'title')
     .sort({ created_at: -1 });
 
   res.json({ success: true, data: tasks.map(formatTask) });
@@ -217,6 +228,9 @@ function formatTask(task) {
       : null,
     createdBy: task.createdBy?._id
       ? { id: task.createdBy._id.toString(), name: task.createdBy.name, email: task.createdBy.email }
+      : null,
+    meeting: task.meeting?._id
+      ? { id: task.meeting._id.toString(), title: task.meeting.title }
       : null,
     created_at: task.created_at,
   };

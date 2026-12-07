@@ -13,6 +13,8 @@ import CreateWorkspace from "../pages/CreateWorkspace";
 import WorkspaceSettings from "../pages/Workspace";
 import Profile from "../pages/Profile";
 import Notifications from "../pages/Notifications";
+import Meetings from "../pages/Meetings";
+import MeetingDetail from "../pages/MeetingDetail";
 import ProtectedRoute from "../components/layout/ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
 import NotFound from "../pages/NotFound";
@@ -52,6 +54,8 @@ const AppRoutes = () => {
         <Route path="profile" element={<Profile />} />
         <Route path="create-workspace" element={<CreateWorkspace />} />
         <Route path="notifications" element={<Notifications />} />
+        <Route path="meetings" element={<Meetings />} />
+        <Route path="meetings/:meetingId" element={<MeetingDetail />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />

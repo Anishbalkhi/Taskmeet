@@ -20,7 +20,9 @@ const taskSchema = new mongoose.Schema({
   dueDate: { type: Date, default: null },
   workspace: { type: mongoose.Schema.Types.ObjectId, ref: 'Workspace', required: true },
   assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // Set when the task was created from a meeting's notes
+  meeting: { type: mongoose.Schema.Types.ObjectId, ref: 'Meeting', default: null, index: true }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
   collection: 'tasks'

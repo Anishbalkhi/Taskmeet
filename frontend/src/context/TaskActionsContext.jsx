@@ -57,11 +57,15 @@ export const TaskActionsProvider = ({ children }) => {
 
     const closeNotes = useCallback(() => setNotesOpen(false), []);
 
-    const handleNotesCreated = useCallback((count, allCreated) => {
+    const handleNotesCreated = useCallback((count, allCreated, meetingId) => {
         refreshTasks();
         toast(`${count} task${count === 1 ? "" : "s"} created from your notes`);
-        if (allCreated) setNotesOpen(false);
-    }, [refreshTasks, toast]);
+        if (allCreated) {
+            setNotesOpen(false);
+            // Land on the meeting's own page, where its tasks and follow-through are tracked
+            if (meetingId) navigate(`/dashboard/meetings/${meetingId}`);
+        }
+    }, [refreshTasks, toast, navigate]);
 
     const openEdit = useCallback((task) => {
         setModalError("");
