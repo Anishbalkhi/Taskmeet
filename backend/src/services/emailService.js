@@ -23,6 +23,10 @@ const sendEmail = async ({ to, subject, html, text }) => {
     port: SMTP_PORT,
     secure: SMTP_PORT === 465, // 587 upgrades to TLS via STARTTLS
     auth: { user: process.env.BREVO_SMTP_LOGIN, pass: process.env.BREVO_SMTP_KEY },
+    // Fail fast when the mail server cannot be reached instead of hanging for minutes
+    connectionTimeout: 7000,
+    greetingTimeout: 7000,
+    socketTimeout: 15000,
   });
 
   return transporter.sendMail({ from: FROM, to, subject, html, text });
@@ -91,7 +95,7 @@ export const sendWorkspaceInviteEmail = async (toEmail, toName, inviterName, wor
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <h2 style="color: #1a1a1a;">You're invited!</h2>
         <p style="color: #555;">
-          <strong>${inviterName}</strong> added you to
+          <strong>${inviterName}</strong> invited you to join
           <strong>"${workspaceName}"</strong> on MeetTask as a <strong>${roleLabel}</strong>.
         </p>
         <a href="${loginUrl}"
@@ -99,11 +103,11 @@ export const sendWorkspaceInviteEmail = async (toEmail, toName, inviterName, wor
                   border-radius: 8px; text-decoration: none; font-weight: bold; margin: 16px 0;">
           Open MeetTask
         </a>
-        <p style="color: #999; font-size: 14px;">Log in with this email address to access the workspace.</p>
+        <p style="color: #999; font-size: 14px;">Log in with this email address, open Notifications and accept the invitation to join the workspace.</p>
         <hr style="border: none; border-top: 1px solid #eee; margin-top: 24px;" />
         <p style="color: #ccc; font-size: 12px;">MeetTask &mdash; Meeting &amp; Task Management</p>
       </div>
     `,
-    text: `${inviterName} invited you to "${workspaceName}" on MeetTask as ${roleLabel}. Log in at: ${loginUrl}`,
+    text: `${inviterName} invited you to "${workspaceName}" on MeetTask as ${roleLabel}. Log in at ${loginUrl}, open Notifications and accept the invitation.`,
   });
 };

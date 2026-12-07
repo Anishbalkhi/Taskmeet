@@ -9,7 +9,14 @@ const MANAGER_ROLES = ['owner', 'admin', 'manager'];
 const findMember = (workspace, userId) =>
   workspace?.members.find(m => String(m.user) === String(userId));
 
-// Owners, admins and managers can manage any task; members only tasks they created or are assigned to.
+// Owners, admins and managers can edit any task; members only the tasks they created.
+const canEditTaskDetails = (task, member, userId) =>
+  !!member && (
+    MANAGER_ROLES.includes(member.role) ||
+    String(task.createdBy) === String(userId)
+  );
+
+// Changing the status is also open to the person the task is assigned to.
 const canManageTask = (task, member, userId) =>
   !!member && (
     MANAGER_ROLES.includes(member.role) ||
@@ -139,6 +146,11 @@ export const updateTask = asyncHandler(async (req, res, next) => {
   if (!canManageTask(task, member, req.user._id)) {
     return next(new ErrorResponse('Not authorized to edit this task', 403));
   }
+  // Someone who is only the assignee may move the task along, but not rewrite or hand it off
+  const editsDetails = [title, description, priority, dueDate, assignedTo].some(v => v !== undefined);
+  if (editsDetails && !canEditTaskDetails(task, member, req.user._id)) {
+    return next(new ErrorResponse('Only the task creator, admins and managers can edit this task. You can still change its status.', 403));
+  }
 
   if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
     return next(new ErrorResponse('Task title is required', 400));
@@ -184,6 +196,8 @@ export const deleteTask = asyncHandler(async (req, res, next) => {
   if (!canDelete) return next(new ErrorResponse('Not authorized to delete this task', 403));
 
   await task.deleteOne();
+  // Don't leave "you were assigned ..." notifications pointing at a task that is gone
+  await Notification.deleteMany({ task: task._id });
   res.json({ success: true, message: 'Task deleted' });
 });
 

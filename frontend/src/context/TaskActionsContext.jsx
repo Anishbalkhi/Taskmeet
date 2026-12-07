@@ -29,7 +29,9 @@ export const TaskActionsProvider = ({ children }) => {
     const isAssignee = (task) => String(task.assignedTo?.id || "") === myId;
 
     // Mirrors the backend rules in taskController.js
-    const canEdit = useCallback((task) => can("editAnyTask") || isCreator(task) || isAssignee(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Editing details is for managers and the creator; the assignee can only move the status along
+    const canEdit = useCallback((task) => can("editAnyTask") || isCreator(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const canChangeStatus = useCallback((task) => can("editAnyTask") || isCreator(task) || isAssignee(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
     const canDelete = useCallback((task) => can("deleteAnyTask") || isCreator(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const openCreate = useCallback(() => {
@@ -98,7 +100,7 @@ export const TaskActionsProvider = ({ children }) => {
     }, [confirm, refreshTasks, toast]);
 
     return (
-        <TaskActionsContext.Provider value={{ openCreate, openEdit, changeStatus, removeTask, canEdit, canDelete }}>
+        <TaskActionsContext.Provider value={{ openCreate, openEdit, changeStatus, removeTask, canEdit, canChangeStatus, canDelete }}>
             {children}
             <TaskModal
                 isOpen={modal.open}

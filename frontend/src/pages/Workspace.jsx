@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2, LogOut } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import { getWorkspaceMembers, inviteMember, removeMember, updateWorkspace } from "../api/workspaceApi";
@@ -14,7 +14,8 @@ import RoleBadge from "../components/common/RoleBadge";
 
 /* ── Main component ─────────────────────────────────────────── */
 const WorkspaceSettings = () => {
-    const { currentWorkspace, updateWorkspaceObj, refreshTasks } = useWorkspace();
+    const { currentWorkspace, updateWorkspaceObj, refreshTasks, fetchWorkspaces } = useWorkspace();
+    const navigate = useNavigate();
     const { user } = useAuth();
     const canManage = usePermission("removeMember");       // owners and admins
     const canInvite = usePermission("inviteMembers");      // owners, admins and managers
@@ -34,6 +35,7 @@ const WorkspaceSettings = () => {
 
     const [workspaceName, setWorkspaceName] = useState(currentWorkspace?.name || "");
     const [savingName, setSavingName] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     const showToast = (type, message) => toast(message, type);
 
@@ -113,6 +115,27 @@ const WorkspaceSettings = () => {
             showToast("error", err.response?.data?.message || "Failed to remove member");
         } finally {
             setRemovingId(null);
+        }
+    };
+
+    const handleLeave = async () => {
+        const ok = await confirm({
+            title: `Leave ${currentWorkspace.name}?`,
+            message: "You will lose access to this workspace and its tasks. Tasks assigned to you become unassigned. Someone will have to invite you to join again.",
+            confirmLabel: "Leave",
+            danger: true,
+        });
+        if (!ok) return;
+        setLeaving(true);
+        try {
+            await removeMember(currentWorkspace.id, user.id);
+            showToast("success", `You left ${currentWorkspace.name}`);
+            await fetchWorkspaces();
+            navigate("/dashboard");
+        } catch (err) {
+            showToast("error", err.response?.data?.message || "Could not leave the workspace");
+        } finally {
+            setLeaving(false);
         }
     };
 
@@ -302,14 +325,14 @@ const WorkspaceSettings = () => {
                                                 onChange={e => setInviteRole(e.target.value)}
                                                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all appearance-none pr-10 cursor-pointer"
                                             >
-                                                <option value="member">Member — can view and accept tasks</option>
+                                                <option value="member">Member — can create tasks and work on their own</option>
                                                 <option value="manager">Manager — can create & assign tasks</option>
                                                 {!isManager && <option value="admin">Admin — full workspace access</option>}
                                             </select>
                                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                                         </div>
                                         <p className="text-xs text-gray-500 mt-1.5">
-                                            {inviteRole === "member" && "Members can view tasks and update status of their own tasks."}
+                                            {inviteRole === "member" && "Members can see all tasks, create tasks, and update the status of tasks assigned to them."}
                                             {inviteRole === "manager" && "Managers can create, assign, and manage tasks in this workspace."}
                                             {inviteRole === "admin" && "Admins have full control including inviting and removing members."}
                                         </p>
@@ -419,6 +442,25 @@ const WorkspaceSettings = () => {
                                     )}
                                 </form>
                             </div>
+
+                            {currentWorkspace.role !== "owner" && (
+                                <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <h2 className="text-lg font-semibold text-gray-900">Leave workspace</h2>
+                                        <p className="text-sm text-gray-500 mt-0.5">You lose access to its tasks. Tasks assigned to you become unassigned.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleLeave}
+                                        disabled={leaving}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-sm transition-opacity disabled:opacity-50 shrink-0"
+                                        style={{ border: "1px solid var(--tone-red)", color: "var(--tone-red)" }}
+                                    >
+                                        {leaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+                                        {leaving ? "Leaving…" : "Leave workspace"}
+                                    </button>
+                                </div>
+                            )}
 
                         </motion.div>
                     )}

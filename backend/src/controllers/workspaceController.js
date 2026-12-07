@@ -146,7 +146,9 @@ export const removeMember = asyncHandler(async (req, res, next) => {
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
 
   const requester = workspace.members.find(m => String(m.user) === String(req.user._id));
-  if (!requester || !['owner', 'admin'].includes(requester.role)) {
+  // Anyone except the owner may remove themselves, which is how a member leaves a workspace
+  const leaving = String(req.params.memberId) === String(req.user._id);
+  if (!requester || (!leaving && !['owner', 'admin'].includes(requester.role))) {
     return next(new ErrorResponse('Not authorized to remove members', 403));
   }
 
@@ -154,12 +156,9 @@ export const removeMember = asyncHandler(async (req, res, next) => {
   if (!target) return next(new ErrorResponse('Member not found in workspace', 404));
 
   if (target.role === 'owner') {
-    return next(new ErrorResponse('Cannot remove the workspace owner', 400));
+    return next(new ErrorResponse(leaving ? 'The owner cannot leave the workspace' : 'Cannot remove the workspace owner', 400));
   }
-  if (String(target.user) === String(req.user._id)) {
-    return next(new ErrorResponse('You cannot remove yourself from the workspace', 400));
-  }
-  if (target.role === 'admin' && requester.role !== 'owner') {
+  if (!leaving && target.role === 'admin' && requester.role !== 'owner') {
     return next(new ErrorResponse('Only the workspace owner can remove an admin', 403));
   }
 
@@ -169,7 +168,7 @@ export const removeMember = asyncHandler(async (req, res, next) => {
   // Their tasks stay in the workspace but go back to unassigned
   await Task.updateMany({ workspace: workspace._id, assignedTo: target.user }, { assignedTo: null });
 
-  res.json({ success: true, message: 'Member removed' });
+  res.json({ success: true, message: leaving ? 'You left the workspace' : 'Member removed' });
 });
 
 function formatWorkspace(ws, userId) {

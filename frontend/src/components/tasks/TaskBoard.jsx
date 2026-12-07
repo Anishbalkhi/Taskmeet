@@ -224,7 +224,7 @@ const SummaryTiles = ({ tasks }) => {
 const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) => {
     const navigate = useNavigate();
     const { currentWorkspace, workspaces, loading: workspaceLoading, taskLoading } = useWorkspace();
-    const { openCreate, canEdit } = useTaskActions();
+    const { openCreate, canChangeStatus } = useTaskActions();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [viewMode, setViewMode] = useState(() => {
@@ -322,7 +322,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                             <div className={`hidden md:grid gap-3 px-4 py-3 items-center ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}>
                                 <div className="min-w-0"><TaskTitle task={task} /></div>
                                 {showAssignee && <div className="min-w-0"><PersonChip person={task.assignedTo} /></div>}
-                                <div><StatusMenu task={task} editable={canEdit(task)} /></div>
+                                <div><StatusMenu task={task} editable={canChangeStatus(task)} /></div>
                                 <div><PriorityTag value={task.priority} /></div>
                                 <div><DueTag task={task} /></div>
                                 <div className="flex justify-end"><TaskMenu task={task} /></div>
@@ -334,7 +334,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                                     <TaskMenu task={task} />
                                 </div>
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2">
-                                    <StatusMenu task={task} editable={canEdit(task)} />
+                                    <StatusMenu task={task} editable={canChangeStatus(task)} />
                                     <PriorityTag value={task.priority} />
                                     <DueTag task={task} />
                                     {showAssignee && <PersonChip person={task.assignedTo} />}
@@ -365,7 +365,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                             <p className="text-xs line-clamp-2" style={{ color: "var(--text-tertiary)" }}>{task.description}</p>
                         )}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-auto pt-3" style={{ borderTop: "1px solid var(--border-primary)" }}>
-                            <StatusMenu task={task} editable={canEdit(task)} />
+                            <StatusMenu task={task} editable={canChangeStatus(task)} />
                             <PriorityTag value={task.priority} />
                             <span className="ml-auto"><DueTag task={task} /></span>
                         </div>

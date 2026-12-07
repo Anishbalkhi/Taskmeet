@@ -26,6 +26,16 @@ const signToken = (email) => jwt.sign(
   { expiresIn: process.env.JWT_EXPIRATION || '7d' }
 );
 
+// Waits a few seconds for an email to go out so the caller can tell the user when it clearly failed.
+// A slow send counts as sent: it carries on in the background.
+const emailWentOut = (sending) => Promise.race([
+  sending.then(() => true, (err) => {
+    console.error(`Email failed: ${err.message}`);
+    return false;
+  }),
+  new Promise((resolve) => setTimeout(() => resolve(true), 9000)),
+]);
+
 const register = asyncHandler(async (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -35,7 +45,7 @@ const register = asyncHandler(async (req, res, next) => {
   const { name, email, password } = req.body;
 
   const existing = await User.findOne({ email });
-  if (existing) {
+  if (existing && existing.is_email_verified) {
     return next(new ErrorResponse('User already exists with this email', 400));
   }
 
@@ -43,21 +53,34 @@ const register = asyncHandler(async (req, res, next) => {
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const user = await User.create({
-    name,
-    email,
-    password: hashedPassword,
-    email_verification_token: verificationToken,
-    email_verification_expires: expiresAt,
-  });
+  if (existing) {
+    // Nobody has proved they own this address yet, so an earlier sign-up must not block this one.
+    // The newest sign-up replaces it and only its verification link works.
+    existing.name = name;
+    existing.password = hashedPassword;
+    existing.email_verification_token = verificationToken;
+    existing.email_verification_expires = expiresAt;
+    existing.reset_password_token = undefined;
+    existing.reset_password_expires = undefined;
+    await existing.save();
+  } else {
+    await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      email_verification_token: verificationToken,
+      email_verification_expires: expiresAt,
+    });
+  }
 
-  sendVerificationEmail(email, verificationToken).catch(err =>
-    console.error(`Email failed: ${err.message}`)
-  );
+  const emailSent = await emailWentOut(sendVerificationEmail(email, verificationToken));
 
   res.status(201).json({
     success: true,
-    message: 'Registration successful. Please check your email to verify your account.',
+    emailSent,
+    message: emailSent
+      ? 'Registration successful. Please check your email to verify your account.'
+      : 'Your account was created, but we could not send the verification email. Please ask for a new link.',
   });
 });
 

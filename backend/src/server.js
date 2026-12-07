@@ -10,6 +10,9 @@ import notificationRoutes from './routes/notificationRoutes.js';
 
 const app = express();
 
+// Behind the hosting proxy, so req.ip is the visitor's address (used by the rate limiter)
+app.set('trust proxy', 1);
+
 connectDB();
 
 app.use(cors({

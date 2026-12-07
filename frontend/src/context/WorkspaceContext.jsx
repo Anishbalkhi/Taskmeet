@@ -78,7 +78,9 @@ export const WorkspaceProvider = ({ children }) => {
         return () => window.removeEventListener("focus", onFocus);
     }, [token, fetchWorkspaces]);
 
-    const fetchTasksForWorkspace = useCallback(async (workspace) => {
+    // Pass { silent: true } for background refreshes so the list doesn't flash a loading state
+    const fetchTasksForWorkspace = useCallback(async (workspace, options) => {
+        const silent = options?.silent === true;
         if (!token || !workspace) return;
         const requestId = ++taskRequest.current;
         if (shownWorkspaceId.current !== workspace.id) {
@@ -87,7 +89,7 @@ export const WorkspaceProvider = ({ children }) => {
             setTasks([]);
         }
         try {
-            setTaskLoading(true);
+            if (!silent) setTaskLoading(true);
             const res = await getTasks(workspace.id);
             if (requestId !== taskRequest.current) return;
             const raw = res.data.data || [];
@@ -95,7 +97,8 @@ export const WorkspaceProvider = ({ children }) => {
         } catch (error) {
             if (requestId !== taskRequest.current) return;
             console.error("Failed to fetch tasks", error);
-            setTasks([]);
+            // A failed background refresh keeps the tasks already on screen
+            if (!silent) setTasks([]);
         } finally {
             if (requestId === taskRequest.current) setTaskLoading(false);
         }
@@ -104,6 +107,20 @@ export const WorkspaceProvider = ({ children }) => {
     useEffect(() => {
         fetchTasksForWorkspace(currentWorkspace);
     }, [currentWorkspace, fetchTasksForWorkspace]);
+
+    // Teammates create, assign and finish tasks too, so keep the list fresh while the tab is in use
+    useEffect(() => {
+        if (!token || !currentWorkspace) return;
+        const refresh = () => {
+            if (document.visibilityState === "visible") fetchTasksForWorkspace(currentWorkspace, { silent: true });
+        };
+        const interval = setInterval(refresh, 30000);
+        window.addEventListener("focus", refresh);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener("focus", refresh);
+        };
+    }, [token, currentWorkspace, fetchTasksForWorkspace]);
 
     const refreshTasks = useCallback(async () => {
         await fetchTasksForWorkspace(currentWorkspace);

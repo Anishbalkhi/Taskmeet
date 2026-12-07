@@ -3,13 +3,23 @@ import Workspace from '../models/Workspace.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 
+const withDetails = (query) => query
+  .populate('task', 'title workspace')
+  .populate('workspace', 'name')
+  .populate('invitedBy', 'name email')
+  .sort({ created_at: -1 });
+
 export const getNotifications = asyncHandler(async (req, res) => {
-  const notifications = await Notification.find({ recipient: req.user._id })
-    .populate('task', 'title workspace')
-    .populate('workspace', 'name')
-    .populate('invitedBy', 'name email')
-    .sort({ created_at: -1 })
-    .limit(50);
+  const latest = await withDetails(Notification.find({ recipient: req.user._id })).limit(50);
+
+  // An invite that still needs an answer must stay reachable even when it is older than the newest 50
+  const olderPendingInvites = await withDetails(Notification.find({
+    recipient: req.user._id,
+    type: 'workspace_invite',
+    inviteStatus: 'pending',
+    _id: { $nin: latest.map(n => n._id) },
+  }));
+  const notifications = [...latest, ...olderPendingInvites];
 
   const unreadCount = await Notification.countDocuments({ recipient: req.user._id, read: false });
 
@@ -64,8 +74,11 @@ export const acceptInvite = asyncHandler(async (req, res, next) => {
   }
 
   if (!alreadyMember) {
-    workspace.members.push({ user: req.user._id, role });
-    await workspace.save();
+    // One atomic update, so two accepts arriving together cannot add the same person twice
+    await Workspace.updateOne(
+      { _id: workspace._id, 'members.user': { $ne: req.user._id } },
+      { $push: { members: { user: req.user._id, role, joinedAt: new Date() } } }
+    );
   }
 
   notif.inviteStatus = 'accepted';

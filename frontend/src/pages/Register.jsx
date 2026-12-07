@@ -24,8 +24,8 @@ const Register = () => {
     setLoading(true);
 
     try {
-      await register(form.name, form.email, form.password);
-      navigate("/verify-info");
+      const res = await register(form.name, form.email, form.password);
+      navigate("/verify-info", { state: { email: form.email, emailSent: res.data?.emailSent !== false } });
     } catch (err) {
       setError(err.response?.data?.message || "Registration failed. Please try again.");
     } finally {
