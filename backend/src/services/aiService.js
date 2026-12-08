@@ -45,6 +45,12 @@ const askGemini = async ({ system, user, schema, maxTokens }) => {
   let response = await send(true);
   // A model that does not take the schema field still returns JSON; the prompt describes the shape
   if (response.status === 400) response = await send(false);
+  // Google answers 503 when the model is busy; it usually works a moment later
+  for (const waitMs of [1500, 3000]) {
+    if (response.status !== 503) break;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    response = await send(true);
+  }
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
     const error = new Error(detail?.error?.message || `Gemini answered ${response.status}`);
