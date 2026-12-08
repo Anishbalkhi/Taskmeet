@@ -1,17 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Sparkles, ChevronRight } from "lucide-react";
+import { FileText, Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
-import { getMeetings, getMeetingSeries } from "../api/meetingApi";
+import { getMeetings, getMeetingSeries, getSeriesAdvice, askWorkspace } from "../api/meetingApi";
 import { followThrough, FollowThroughBar, FollowThroughRing, VerdictStamp, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
 const primaryBtn = { background: "var(--accent-primary)", color: "var(--text-inverse)" };
 
 /** One repeating meeting: verdict stamp, the reason, and each meeting in the series when opened. */
-const SeriesCard = ({ series }) => (
+const SeriesCard = ({ series }) => {
+    const { currentWorkspace } = useWorkspace();
+    const [advice, setAdvice] = useState(null);
+    const [thinking, setThinking] = useState(false);
+    const [adviceError, setAdviceError] = useState("");
+
+    const getAdvice = async () => {
+        setThinking(true);
+        setAdviceError("");
+        try {
+            const res = await getSeriesAdvice(currentWorkspace.id, series.name);
+            setAdvice(res.data.data);
+        } catch (err) {
+            setAdviceError(err.response?.data?.message || "Could not get advice just now. Please try again.");
+        } finally {
+            setThinking(false);
+        }
+    };
+
+    return (
     <details className="group rounded-xl" style={card}>
         <summary className="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <div className="flex-1 min-w-0">
@@ -34,8 +53,97 @@ const SeriesCard = ({ series }) => (
                 </li>
             ))}
         </ul>
+        {(series.verdict === "fix" || series.verdict === "cancel") && (
+            <div className="px-4 sm:px-5 py-4" style={{ borderTop: "1px solid var(--border-primary)" }}>
+                {advice ? (
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>What to change</p>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>{advice.why}</p>
+                        <ol className="mt-2 space-y-1.5">
+                            {advice.changes.map((change, index) => (
+                                <li key={index} className="flex gap-2 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                                    <span className="font-semibold shrink-0" style={{ color: "var(--text-primary)" }}>{index + 1}.</span><span>{change}</span>
+                                </li>
+                            ))}
+                        </ol>
+                        <p className="text-xs mt-2.5" style={{ color: "var(--text-muted)" }}>
+                            {advice.method === "ai" ? "Written by AI from this meeting's numbers and open items." : "Worked out from this meeting's numbers."}
+                        </p>
+                    </div>
+                ) : (
+                    <button type="button" onClick={getAdvice} disabled={thinking} className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                        {thinking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {thinking ? "Thinking…" : "What should we change?"}
+                    </button>
+                )}
+                {adviceError && <p role="alert" className="text-xs mt-2" style={{ color: "var(--tone-red)" }}>{adviceError}</p>}
+            </div>
+        )}
     </details>
-);
+    );
+};
+
+/** A question box answered from this workspace's tasks and meeting notes. */
+const AskBox = ({ workspaceId }) => {
+    const [question, setQuestion] = useState("");
+    const [asking, setAsking] = useState(false);
+    const [reply, setReply] = useState(null);
+    const [askError, setAskError] = useState("");
+
+    useEffect(() => { setReply(null); setAskError(""); setQuestion(""); }, [workspaceId]);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        const text = question.trim();
+        if (text.length < 3 || asking) return;
+        setAsking(true);
+        setAskError("");
+        try {
+            const res = await askWorkspace(workspaceId, text);
+            setReply({ ...res.data.data, question: text });
+        } catch (err) {
+            setReply(null);
+            setAskError(err.response?.data?.message || "Could not get an answer just now. Please try again.");
+        } finally {
+            setAsking(false);
+        }
+    };
+
+    return (
+        <section className="rounded-lg p-4 sm:p-5 mb-4" style={card} aria-labelledby="ask-heading">
+            <h4 id="ask-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Ask about your tasks and meetings</h4>
+            <form onSubmit={submit} className="flex flex-wrap sm:flex-nowrap gap-2 mt-3">
+                <label htmlFor="ask-question" className="sr-only">Your question</label>
+                <input
+                    id="ask-question"
+                    type="text"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    maxLength={500}
+                    placeholder="What is still open from last week's meetings?"
+                    className="flex-1 min-w-0 w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                    style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text-primary)" }}
+                />
+                <button type="submit" disabled={asking || question.trim().length < 3} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 w-full sm:w-auto" style={primaryBtn}>
+                    {asking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {asking ? "Reading…" : "Ask"}
+                </button>
+            </form>
+            {askError && <p role="alert" className="text-sm mt-3" style={{ color: "var(--tone-red)" }}>{askError}</p>}
+            {reply && (
+                <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--border-primary)" }} aria-live="polite">
+                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>{reply.question}</p>
+                    {reply.method === "ai" ? (
+                        <>
+                            <p className="text-sm leading-relaxed whitespace-pre-wrap mt-1.5" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>{reply.answer}</p>
+                            <p className="text-xs mt-2" style={{ color: "var(--text-muted)" }}>Answered by AI from this workspace's tasks and notes. Check anything important.</p>
+                        </>
+                    ) : (
+                        <p className="text-sm mt-1.5" style={{ color: "var(--text-secondary)" }}>{reply.message}</p>
+                    )}
+                </div>
+            )}
+        </section>
+    );
+};
 
 /** Every meeting whose notes became tasks, with how many of those tasks are done. */
 const Meetings = () => {
@@ -180,6 +288,7 @@ const Meetings = () => {
                     </button>
                 )}
             </div>
+            {currentWorkspace && !loading && !error && meetings.length > 0 && <AskBox workspaceId={currentWorkspace.id} />}
             {content}
         </div>
     );

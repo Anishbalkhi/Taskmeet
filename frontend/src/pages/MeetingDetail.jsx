@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Trash2, Repeat } from "lucide-react";
+import { ArrowLeft, Trash2, Repeat, Sparkles, Copy, Check, Loader2, X } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
-import { getMeeting, getMeetings, deleteMeeting, updateMeetingSeries } from "../api/meetingApi";
+import { getMeeting, getMeetings, deleteMeeting, updateMeetingSeries, draftFollowUp } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -31,6 +31,32 @@ const MeetingDetail = () => {
     const [editingSeries, setEditingSeries] = useState(false);
     const [seriesDraft, setSeriesDraft] = useState("");
     const [savingSeries, setSavingSeries] = useState(false);
+    const [followUp, setFollowUp] = useState(null);
+    const [drafting, setDrafting] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    const handleFollowUp = async () => {
+        setDrafting(true);
+        try {
+            const res = await draftFollowUp(currentWorkspace.id, meetingId);
+            setFollowUp(res.data.data);
+            setCopied(false);
+        } catch (err) {
+            toast("error", err.response?.data?.message || "Could not draft the follow-up. Please try again.");
+        } finally {
+            setDrafting(false);
+        }
+    };
+
+    const copyFollowUp = async () => {
+        try {
+            await navigator.clipboard.writeText(followUp.message);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            toast("error", "Could not copy. Select the text and copy it yourself.");
+        }
+    };
 
     useEffect(() => {
         if (workspaceLoading) return;
@@ -189,6 +215,9 @@ const MeetingDetail = () => {
                         </p>
                     )}
                 </div>
+                <button onClick={handleFollowUp} disabled={drafting} aria-label="Draft a follow-up message" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                    {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} <span className="max-sm:hidden inline">{drafting ? "Writing…" : "Follow-up"}</span>
+                </button>
                 {canDelete && (
                     <button onClick={handleDelete} disabled={deleting} aria-label="Delete meeting" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
                         <Trash2 className="w-4 h-4" /> <span className="max-sm:hidden inline">{deleting ? "Deleting…" : "Delete"}</span>
@@ -230,6 +259,56 @@ const MeetingDetail = () => {
                     </div>
                 )}
             </div>
+
+            {followUp && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                        <label htmlFor="follow-up-text" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>Follow-up message</label>
+                        <button type="button" onClick={() => setFollowUp(null)} aria-label="Close follow-up" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                    <textarea
+                        id="follow-up-text"
+                        value={followUp.message}
+                        onChange={(e) => setFollowUp({ ...followUp, message: e.target.value })}
+                        rows={Math.min(16, Math.max(6, followUp.message.split("\n").length + 1))}
+                        className="w-full rounded-lg px-3 py-2.5 text-sm leading-relaxed focus:outline-none"
+                        style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text-primary)" }}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
+                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            {followUp.method === "ai" ? "Drafted by AI from this meeting's tasks. Read it before you send it." : "Built from this meeting's tasks."} Nothing is sent from here.
+                        </p>
+                        <button type="button" onClick={copyFollowUp} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy"}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {(meeting.summary || meeting.decisions?.length > 0) && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4 space-y-4" style={card}>
+                    {meeting.summary && (
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Summary</p>
+                            <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{meeting.summary}</p>
+                        </div>
+                    )}
+                    {meeting.decisions?.length > 0 && (
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Decisions</p>
+                            <ul className="space-y-1">
+                                {meeting.decisions.map((decision, index) => (
+                                    <li key={index} className="flex gap-2 text-sm leading-relaxed" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>
+                                        <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>•</span><span>{decision}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
+            )}
 
             <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>Action items</h2>
             {ordered.length === 0 ? (

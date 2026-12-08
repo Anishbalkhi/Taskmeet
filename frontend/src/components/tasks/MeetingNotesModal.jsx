@@ -58,6 +58,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     const [notes, setNotes] = useState("");
     const [rows, setRows] = useState([]);
     const [method, setMethod] = useState("ai");
+    const [readOut, setReadOut] = useState({ summary: "", decisions: [] });
     const [members, setMembers] = useState([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -76,6 +77,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         setError("");
         setBusy(false);
         setMeetingTitle(defaultMeetingTitle());
+        setReadOut({ summary: "", decisions: [] });
         setMeetingId(null);
         setSeries("");
         setSeriesTouched(false);
@@ -135,6 +137,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
             const res = await extractMeetingTasks(currentWorkspace.id, notes, localToday());
             const found = res.data.data.tasks || [];
             setMethod(res.data.data.method);
+            setReadOut({ summary: res.data.data.summary || "", decisions: res.data.data.decisions || [] });
             if (found.length === 0) {
                 setError("No action items found in these notes. Try writing each one on its own line, for example \"Priya to send the proposal by Friday\".");
                 return;
@@ -166,7 +169,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         let savedMeetingId = meetingId;
         if (!savedMeetingId) {
             try {
-                const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes, seriesValue.trim());
+                const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes, seriesValue.trim(), readOut);
                 savedMeetingId = res.data.data.id;
                 setMeetingId(savedMeetingId);
             } catch (err) {

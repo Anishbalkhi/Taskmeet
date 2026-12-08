@@ -11,6 +11,7 @@ import {
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
 import { extractMeetingTasks, createMeeting, getMeetings, getMeeting, deleteMeeting, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
+import { draftFollowUp, seriesAdvice, askWorkspace } from '../controllers/aiController.js';
 import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
@@ -37,6 +38,17 @@ const notesLimit = rateLimit({
   keyBy: (req) => String(req.user._id),
 });
 router.post('/:id/meeting-notes/extract', notesLimit, extractMeetingTasks);
+
+// Follow-up drafts, verdict advice and questions each cost an AI call too
+const aiLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  message: 'You have used the AI helpers a lot this hour. Please try again later.',
+  keyBy: (req) => String(req.user._id),
+});
+router.post('/:id/ask', aiLimit, askWorkspace);
+router.post('/:id/meeting-series/advice', aiLimit, seriesAdvice);
+router.post('/:id/meetings/:meetingId/follow-up', aiLimit, draftFollowUp);
 
 router.post('/:id/meetings', createMeeting);
 router.get('/:id/meetings', getMeetings);

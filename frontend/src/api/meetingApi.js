@@ -6,8 +6,18 @@ export const getMeetings = (workspaceId) =>
 export const getMeeting = (workspaceId, meetingId) =>
     axiosClient.get(`/workspaces/${workspaceId}/meetings/${meetingId}`);
 
-export const createMeeting = (workspaceId, title, notes, series = "") =>
-    axiosClient.post(`/workspaces/${workspaceId}/meetings`, { title, notes, series });
+export const createMeeting = (workspaceId, title, notes, series = "", extra = {}) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meetings`, { title, notes, series, ...extra });
+
+// The three AI helpers. Each falls back to a plain answer on the server when no AI key is set.
+export const draftFollowUp = (workspaceId, meetingId) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/follow-up`, {}, { timeout: 60000 });
+
+export const getSeriesAdvice = (workspaceId, series) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meeting-series/advice`, { series }, { timeout: 60000 });
+
+export const askWorkspace = (workspaceId, question) =>
+    axiosClient.post(`/workspaces/${workspaceId}/ask`, { question }, { timeout: 60000 });
 
 // Verdict for each repeating meeting. Owners, admins and managers only.
 export const getMeetingSeries = (workspaceId) =>

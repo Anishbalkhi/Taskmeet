@@ -31,7 +31,7 @@ export const extractMeetingTasks = asyncHandler(async (req, res, next) => {
     ? req.body.today
     : new Date().toISOString().slice(0, 10);
 
-  const { tasks, method } = await extractTasksFromNotes({ notes, members, today });
+  const { tasks, method, summary, decisions } = await extractTasksFromNotes({ notes, members, today });
 
   // Members can only assign tasks to themselves, so don't propose anything they can't create
   const canAssignOthers = MANAGER_ROLES.includes(requester.role);
@@ -39,7 +39,7 @@ export const extractMeetingTasks = asyncHandler(async (req, res, next) => {
     ? tasks
     : tasks.map(t => (t.assignedTo && t.assignedTo !== String(req.user._id) ? { ...t, assignedTo: null } : t));
 
-  res.json({ success: true, data: { tasks: proposed, method } });
+  res.json({ success: true, data: { tasks: proposed, method, summary, decisions } });
 });
 
 /* ---------- saved meetings ---------- */
@@ -51,6 +51,8 @@ const formatMeeting = (meeting, withNotes = false) => ({
   id: meeting._id.toString(),
   title: meeting.title,
   series: meeting.series || '',
+  summary: meeting.summary || '',
+  decisions: meeting.decisions || [],
   createdBy: meeting.createdBy?._id
     ? { id: meeting.createdBy._id.toString(), name: meeting.createdBy.name, email: meeting.createdBy.email }
     : null,
@@ -77,7 +79,13 @@ export const createMeeting = asyncHandler(async (req, res, next) => {
   const series = (req.body.series || '').trim().replace(/\s+/g, ' ');
   if (series.length > 120) return next(new ErrorResponse('Repeating meeting name is too long (120 characters at most)', 400));
 
-  const meeting = await Meeting.create({ title, notes, series, workspace: workspace._id, createdBy: req.user._id });
+  const summary = typeof req.body.summary === 'string' ? req.body.summary.trim().slice(0, 1000) : '';
+  const decisions = (Array.isArray(req.body.decisions) ? req.body.decisions : [])
+    .filter((d) => typeof d === 'string' && d.trim())
+    .slice(0, 12)
+    .map((d) => d.trim().slice(0, 300));
+
+  const meeting = await Meeting.create({ title, notes, series, summary, decisions, workspace: workspace._id, createdBy: req.user._id });
   await meeting.populate('createdBy', 'name email');
   res.status(201).json({ success: true, data: formatMeeting(meeting) });
 });
