@@ -179,7 +179,7 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
                                 {isEdit ? "Edit task" : "New task"}
                             </h2>
                             <div className="flex items-center gap-3">
-                                <span className="text-xs hidden sm:block" style={{ color: "var(--text-muted)" }}>Ctrl+Enter to save · Esc to close</span>
+                                <span className="text-xs max-sm:hidden block" style={{ color: "var(--text-muted)" }}>Ctrl+Enter to save · Esc to close</span>
                                 <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg transition-colors hover:bg-[var(--bg-hover)]" style={{ color: "var(--text-tertiary)" }}>
                                     <X className="w-4 h-4" />
                                 </button>

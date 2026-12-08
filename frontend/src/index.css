@@ -2332,3 +2332,6 @@ button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
     font-weight: 600;
     letter-spacing: -0.02em;
 }
+
+/* Search boxes that draw their own clear button */
+.no-native-clear::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

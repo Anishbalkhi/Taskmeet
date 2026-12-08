@@ -114,6 +114,15 @@ const findAssignee = (line, members) => {
   return matches.length === 1 ? matches[0] : null;
 };
 
+const URGENCY_TAIL = /[,;]?\s*\(?\b(?:urgent|asap|high priority)\b\)?[.!]*\s*$/i;
+const DATE_TAIL = new RegExp(`[,;]?\\s*\\b(?:(?:by|on|before|due)\\s+)?(?:today|tomorrow|eod|(?:(?:next|this)\\s+)?(?:${WEEKDAYS.join('|')}))\\b[.!]*\\s*$`, 'i');
+
+// "Send the proposal by Friday, urgent" -> "Send the proposal": the date and priority fields carry the rest
+const tidyTitle = (title) => {
+  const short = title.replace(URGENCY_TAIL, '').replace(DATE_TAIL, '').replace(URGENCY_TAIL, '').trim();
+  return short.length >= 4 ? short : title;
+};
+
 const extractBasic = ({ notes, members, today }) => {
   const tasks = [];
   for (const raw of notes.split(/\r?\n/)) {
@@ -131,6 +140,7 @@ const extractBasic = ({ notes, members, today }) => {
     if (ownerPrefix) title = title.replace(ownerPrefix, '');
     title = title.replace(/^(?:action(?: item)?|todo|to do)\s*[:\-–]\s*/i, '').trim();
     if (!title) continue;
+    title = tidyTitle(title);
 
     tasks.push({
       title: title.charAt(0).toUpperCase() + title.slice(1),

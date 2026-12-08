@@ -50,7 +50,7 @@ const Sidebar = ({ expanded, onToggle }) => {
         <>
             {/* Desktop sidebar */}
             <aside
-                className={`hidden md:flex flex-col py-4 px-3 fixed left-0 top-0 h-full z-50 transition-[width] duration-200 ${expanded ? "w-56" : "w-16"}`}
+                className={`max-md:hidden flex flex-col py-4 px-3 fixed left-0 top-0 h-full z-50 transition-[width] duration-200 ${expanded ? "w-56" : "w-16"}`}
                 style={{ background: "var(--bg-primary)", borderRight: "1px solid var(--border-primary)" }}
                 aria-label="Main navigation"
             >

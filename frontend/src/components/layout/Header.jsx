@@ -90,11 +90,11 @@ const Header = () => {
                         >
                             {currentWorkspace ? currentWorkspace.name.substring(0, 1).toUpperCase() : "W"}
                         </div>
-                        <span className="hidden sm:inline max-w-[120px] truncate">
+                        <span className="max-sm:hidden inline max-w-[120px] truncate">
                             {currentWorkspace?.name || "Select Workspace"}
                         </span>
                         {currentWorkspace?.role && (
-                            <span className="hidden sm:inline">
+                            <span className="max-sm:hidden inline">
                                 <RoleBadge size="sm" role={currentWorkspace.role} />
                             </span>
                         )}
@@ -179,7 +179,7 @@ const Header = () => {
                 </div>
 
                 {/* Search bar — desktop only */}
-                <form onSubmit={handleSearch} role="search" className="relative flex-1 max-w-sm hidden md:block">
+                <form onSubmit={handleSearch} role="search" className="relative flex-1 max-w-sm max-md:hidden block">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
                     <input
                         type="search"

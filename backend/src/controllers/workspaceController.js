@@ -2,6 +2,7 @@ import Workspace from '../models/Workspace.js';
 import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import Task from '../models/Task.js';
+import Meeting from '../models/Meeting.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { sendWorkspaceInviteEmail } from '../services/emailService.js';
@@ -139,6 +140,25 @@ export const updateWorkspace = asyncHandler(async (req, res, next) => {
   await workspace.save();
 
   res.json({ success: true, data: formatWorkspace(workspace, req.user._id) });
+});
+
+export const deleteWorkspace = asyncHandler(async (req, res, next) => {
+  const workspace = await Workspace.findById(req.params.id);
+  if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
+
+  const requester = workspace.members.find(m => String(m.user) === String(req.user._id));
+  if (!requester || requester.role !== 'owner') {
+    return next(new ErrorResponse('Only the workspace owner can delete it', 403));
+  }
+
+  // Everything that only exists inside this workspace goes with it
+  const taskIds = await Task.find({ workspace: workspace._id }).distinct('_id');
+  await Notification.deleteMany({ $or: [{ workspace: workspace._id }, { task: { $in: taskIds } }] });
+  await Task.deleteMany({ workspace: workspace._id });
+  await Meeting.deleteMany({ workspace: workspace._id });
+  await workspace.deleteOne();
+
+  res.json({ success: true, message: 'Workspace deleted' });
 });
 
 export const removeMember = asyncHandler(async (req, res, next) => {

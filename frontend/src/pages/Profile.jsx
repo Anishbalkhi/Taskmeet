@@ -223,6 +223,7 @@ const Profile = () => {
                                 <button
                                     type="button"
                                     title="Change avatar (coming soon)"
+                                    aria-label="Change avatar (coming soon)"
                                     className="no-touch-min absolute bottom-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition-all"
                                     style={{ background: "var(--bg-elevated)", border: "1.5px solid var(--border-primary)" }}
                                 >

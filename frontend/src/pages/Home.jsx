@@ -279,7 +279,7 @@ const Home = () => {
             MeetTask
           </Link>
 
-          <div className="hidden lg:flex items-center gap-8 text-sm whitespace-nowrap" style={{ color: "var(--text-tertiary)" }}>
+          <div className="max-lg:hidden flex items-center gap-8 text-sm whitespace-nowrap" style={{ color: "var(--text-tertiary)" }}>
             <a href="#how" className="py-2 hover:underline underline-offset-4">How it works</a>
             <a href="#features" className="py-2 hover:underline underline-offset-4">What you get</a>
             <a href="#faq" className="py-2 hover:underline underline-offset-4">Questions</a>
@@ -290,12 +290,12 @@ const Home = () => {
             <ThemeToggle />
             {token ? (
               <>
-                <Link to="/dashboard" className="hidden sm:inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Dashboard</Link>
+                <Link to="/dashboard" className="max-sm:hidden inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Dashboard</Link>
                 <button onClick={handleLogout} className="retro-btn retro-btn-sm text-sm font-semibold px-4 py-2 rounded-md whitespace-nowrap" style={primaryButton}>Log out</button>
               </>
             ) : (
               <>
-                <Link to="/login" className="hidden sm:inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Log in</Link>
+                <Link to="/login" className="max-sm:hidden inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Log in</Link>
                 <Link to="/register" className="retro-btn retro-btn-sm text-sm font-semibold px-4 py-2 rounded-md whitespace-nowrap" style={primaryButton}>Get started</Link>
               </>
             )}

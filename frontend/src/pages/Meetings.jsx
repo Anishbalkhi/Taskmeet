@@ -156,7 +156,7 @@ const Meetings = () => {
                                         </p>
                                         <FollowThroughBar score={score} className="mt-2.5 sm:hidden" />
                                     </div>
-                                    <FollowThroughBar score={score} className="hidden sm:flex w-56 shrink-0" />
+                                    <FollowThroughBar score={score} className="max-sm:hidden flex w-56 shrink-0" />
                                     <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "var(--text-muted)" }} />
                                 </Link>
                             </li>
@@ -176,7 +176,7 @@ const Meetings = () => {
                 </div>
                 {currentWorkspace && meetings.length > 0 && (
                     <button onClick={openFromNotes} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 hover:opacity-90" style={primaryBtn}>
-                        <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Add meeting notes</span><span className="sm:hidden">Add</span>
+                        <Sparkles className="w-4 h-4" /> <span className="max-sm:hidden inline">Add meeting notes</span><span className="sm:hidden">Add</span>
                     </button>
                 )}
             </div>

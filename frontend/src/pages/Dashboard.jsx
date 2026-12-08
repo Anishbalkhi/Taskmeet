@@ -81,7 +81,7 @@ const Dashboard = () => {
           </Link>
 
           <div className="flex items-center gap-4">
-            <span className="text-gray-600 font-medium hidden md:block">
+            <span className="text-gray-600 font-medium max-md:hidden block">
               Welcome back, <strong>{user?.name || 'there'}</strong>!
             </span>
             <button

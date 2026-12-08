@@ -5,6 +5,7 @@ import {
   getAllWorkspaces,
   getWorkspaceMembers,
   updateWorkspace,
+  deleteWorkspace,
   inviteMember,
   removeMember
 } from '../controllers/workspaceController.js';
@@ -19,6 +20,7 @@ router.use(authMiddleware);
 router.post('/', createWorkspace);
 router.get('/', getAllWorkspaces);
 router.patch('/:id', updateWorkspace);
+router.delete('/:id', deleteWorkspace);
 router.get('/:id/members', getWorkspaceMembers);
 router.post('/:id/invite', inviteMember);
 router.delete('/:id/members/:memberId', removeMember);

@@ -191,7 +191,7 @@ const MeetingDetail = () => {
                 </div>
                 {canDelete && (
                     <button onClick={handleDelete} disabled={deleting} aria-label="Delete meeting" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
-                        <Trash2 className="w-4 h-4" /> <span className="hidden sm:inline">{deleting ? "Deleting…" : "Delete"}</span>
+                        <Trash2 className="w-4 h-4" /> <span className="max-sm:hidden inline">{deleting ? "Deleting…" : "Delete"}</span>
                     </button>
                 )}
             </div>

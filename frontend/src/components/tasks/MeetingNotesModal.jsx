@@ -25,7 +25,17 @@ const localToday = () => {
 };
 
 const defaultMeetingTitle = () =>
-    `Meeting on ${new Date().toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" })}`;
+    `Meeting on ${new Date().toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" })}, ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+
+// A short first line that is not itself an action item is taken as the meeting's name
+const headingFromNotes = (notes, taskTitles) => {
+    const first = (notes.split(/\r?\n/).find((l) => l.trim()) || "").trim().replace(/^#+\s*/, "").replace(/[:\s]+$/, "");
+    if (first.length < 3 || first.length > 80) return "";
+    if (/^(?:[-*•‣▪]|\d+[.)]|\[[ xX]?\])\s+/.test(first)) return "";
+    const key = first.toLowerCase();
+    if (taskTitles.some((t) => { const k = t.toLowerCase(); return k && (key.includes(k) || k.includes(key)); })) return "";
+    return first;
+};
 
 const inputStyle = {
     background: "var(--input-bg)",
@@ -130,6 +140,8 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                 return;
             }
             setRows(found.map((t, i) => ({ ...t, key: i, selected: true, assignedTo: t.assignedTo || "", dueDate: t.dueDate || "" })));
+            const heading = headingFromNotes(notes, found.map((t) => t.title || ""));
+            if (heading) setMeetingTitle((current) => (current.startsWith("Meeting on ") ? heading : current));
             setStep("review");
         } catch (err) {
             setError(err.response?.data?.message || (err.code === "ECONNABORTED"

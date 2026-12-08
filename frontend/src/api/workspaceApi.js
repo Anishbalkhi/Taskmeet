@@ -17,3 +17,6 @@ export const removeMember = (workspaceId, memberId) =>
 
 export const updateWorkspace = (workspaceId, data) =>
     axiosClient.patch(`/workspaces/${workspaceId}`, data);
+
+export const deleteWorkspace = (workspaceId) =>
+    axiosClient.delete(`/workspaces/${workspaceId}`);

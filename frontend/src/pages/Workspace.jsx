@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2, LogOut } from "lucide-react";
+import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2, LogOut, Trash2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
-import { getWorkspaceMembers, inviteMember, removeMember, updateWorkspace } from "../api/workspaceApi";
+import { getWorkspaceMembers, inviteMember, removeMember, updateWorkspace, deleteWorkspace } from "../api/workspaceApi";
 import { motion } from "framer-motion";
 import usePermission from "../hooks/usePermission";
 import { useRole } from "../context/RoleContext";
@@ -32,6 +32,7 @@ const WorkspaceSettings = () => {
     const [inviteRole, setInviteRole] = useState("member");
     const [inviteLoading, setInviteLoading] = useState(false);
     const [removingId, setRemovingId] = useState(null);
+    const [deletingWorkspace, setDeletingWorkspace] = useState(false);
 
     const [workspaceName, setWorkspaceName] = useState(currentWorkspace?.name || "");
     const [savingName, setSavingName] = useState(false);
@@ -136,6 +137,29 @@ const WorkspaceSettings = () => {
             showToast("error", err.response?.data?.message || "Could not leave the workspace");
         } finally {
             setLeaving(false);
+        }
+    };
+
+    const handleDeleteWorkspace = async () => {
+        const ok = await confirm({
+            title: `Delete ${currentWorkspace.name}?`,
+            message: "This permanently deletes the workspace with all of its tasks and meetings, for every member. It cannot be undone.",
+            confirmLabel: "Delete workspace",
+            danger: true,
+        });
+        if (!ok) return;
+        setDeletingWorkspace(true);
+        try {
+            const name = currentWorkspace.name;
+            await deleteWorkspace(currentWorkspace.id);
+            try { localStorage.removeItem("selectedWorkspaceId"); } catch { /* storage unavailable */ }
+            showToast("success", `${name} was deleted`);
+            await fetchWorkspaces();
+            navigate("/dashboard");
+        } catch (err) {
+            showToast("error", err.response?.data?.message || "Could not delete the workspace");
+        } finally {
+            setDeletingWorkspace(false);
         }
     };
 
@@ -442,6 +466,25 @@ const WorkspaceSettings = () => {
                                     )}
                                 </form>
                             </div>
+
+                            {currentWorkspace.role === "owner" && (
+                                <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <h2 className="text-lg font-semibold text-gray-900">Delete workspace</h2>
+                                        <p className="text-sm text-gray-500 mt-0.5">Removes the workspace, its tasks and its meetings for everyone. This cannot be undone.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleDeleteWorkspace}
+                                        disabled={deletingWorkspace}
+                                        className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-medium text-sm transition-opacity disabled:opacity-50 shrink-0"
+                                        style={{ border: "1px solid var(--tone-red)", color: "var(--tone-red)" }}
+                                    >
+                                        {deletingWorkspace ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                                        {deletingWorkspace ? "Deleting…" : "Delete workspace"}
+                                    </button>
+                                </div>
+                            )}
 
                             {currentWorkspace.role !== "owner" && (
                                 <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

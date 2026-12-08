@@ -91,14 +91,24 @@ const ResetPassword = () => {
               <Lock className="w-6 h-6 text-gray-700" />
             </div>
             <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-              Set new password
+              {token ? "Set new password" : "This link is not valid"}
             </h1>
             <p className="text-reveal-delay-1" style={{ color: 'var(--text-secondary)' }}>
-              Your new password must be different from previous passwords
+              {token
+                ? "Your new password must be different from previous passwords"
+                : "The reset link is missing its code. Open the link from your email again, or ask for a new one."}
             </p>
           </div>
 
-          {success ? (
+          {!token ? (
+            <Link
+              to="/forgot-password"
+              className="w-full flex items-center justify-center px-5 py-3 rounded-lg font-semibold text-sm"
+              style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
+            >
+              Request a new link
+            </Link>
+          ) : success ? (
             <div className="text-center py-4">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Lock className="w-8 h-8 text-green-600" />

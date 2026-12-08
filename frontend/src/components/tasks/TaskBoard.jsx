@@ -189,8 +189,8 @@ const Skeleton = ({ rows = 4 }) => (
         {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="flex items-center gap-4 px-4 py-4" style={{ borderBottom: i < rows - 1 ? "1px solid var(--border-primary)" : "none" }}>
                 <div className="h-3.5 rounded animate-pulse flex-1 max-w-[320px]" style={{ background: "var(--bg-active)" }} />
-                <div className="h-5 w-20 rounded animate-pulse hidden sm:block" style={{ background: "var(--bg-active)" }} />
-                <div className="h-3.5 w-14 rounded animate-pulse hidden sm:block" style={{ background: "var(--bg-active)" }} />
+                <div className="h-5 w-20 rounded animate-pulse max-sm:hidden block" style={{ background: "var(--bg-active)" }} />
+                <div className="h-3.5 w-14 rounded animate-pulse max-sm:hidden block" style={{ background: "var(--bg-active)" }} />
                 <div className="h-3.5 w-16 rounded animate-pulse" style={{ background: "var(--bg-active)" }} />
             </div>
         ))}
@@ -339,9 +339,20 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
     });
     const [filterStatus, setFilterStatus] = useState("all");
     const [filterAssignee, setFilterAssignee] = useState("all");
-    const search = searchParams.get("q") || "";
+    // The box keeps its own text so fast typing never waits on the address bar.
+    // The address still follows it, and outside changes (header search, back button) flow in.
+    const urlSearch = searchParams.get("q") || "";
+    const [search, setSearchText] = useState(urlSearch);
+    const ownWrites = useRef([]);
+    useEffect(() => {
+        const at = ownWrites.current.indexOf(urlSearch);
+        if (at >= 0) ownWrites.current.splice(0, at + 1);
+        else { ownWrites.current = []; setSearchText(urlSearch); }
+    }, [urlSearch]);
 
     const setSearch = (value) => {
+        setSearchText(value);
+        ownWrites.current.push(value);
         const next = new URLSearchParams(searchParams);
         if (value) next.set("q", value); else next.delete("q");
         setSearchParams(next, { replace: true });
@@ -420,7 +431,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
         content = (
             <div className="rounded-xl" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
                 <div
-                    className={`hidden lg:grid gap-3 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide rounded-t-xl ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}
+                    className={`max-lg:hidden grid gap-3 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide rounded-t-xl ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}
                     style={{ background: "var(--bg-tertiary)", borderBottom: "1px solid var(--border-primary)", color: "var(--text-tertiary)" }}
                 >
                     <div>Task</div>
@@ -434,7 +445,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                     {filtered.map((task) => (
                         <li key={task.id} className="transition-colors hover:bg-[var(--bg-hover)]" style={{ borderBottom: "1px solid var(--border-primary)" }}>
                             {/* Desktop row */}
-                            <div className={`hidden lg:grid gap-3 px-4 py-3 items-center ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}>
+                            <div className={`max-lg:hidden grid gap-3 px-4 py-3 items-center ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}>
                                 <div className="min-w-0"><TaskTitle task={task} /></div>
                                 {showAssignee && <div className="min-w-0"><PersonChip person={task.assignedTo} /></div>}
                                 <div><StatusMenu task={task} editable={canChangeStatus(task)} /></div>
@@ -511,7 +522,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                 {currentWorkspace && (
                     <div className="flex items-center gap-2 shrink-0">
                         <button onClick={openFromNotes} aria-label="Create tasks from meeting notes" title="Create tasks from meeting notes" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 hover:opacity-90" style={secondaryBtn}>
-                            <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">From notes</span>
+                            <Sparkles className="w-4 h-4" /> <span className="max-sm:hidden inline">From notes</span>
                         </button>
                         <button onClick={openCreate} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
                             <Plus className="w-4 h-4" /> New task
@@ -571,7 +582,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search tasks…"
                             aria-label="Search tasks"
-                            className="w-full pl-8 pr-8 py-1.5 text-sm rounded-lg focus:outline-none"
+                            className="no-native-clear w-full pl-8 pr-8 py-1.5 text-sm rounded-lg focus:outline-none"
                             style={{ ...selectStyle, color: "var(--text-primary)" }}
                         />
                         {search && (
