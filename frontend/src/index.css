@@ -2134,3 +2134,26 @@ img, video, iframe, canvas, svg {
         font-size: 16px !important;
     }
 }
+/* ==========================================
+   LANDING PAGE: fan of product cards under the headline
+   ========================================== */
+.hero-fan {
+    scrollbar-width: none;
+}
+
+.hero-fan::-webkit-scrollbar {
+    display: none;
+}
+
+.fan-card {
+    position: relative;
+}
+
+@media (min-width: 1024px) {
+    .fan-card-1 { transform: translateY(44px) rotate(-8deg); }
+    .fan-card-2 { transform: translateY(14px) rotate(-4deg); z-index: 1; }
+    .fan-card-3 { transform: scale(1.04); z-index: 2; }
+    .fan-card-4 { transform: translateY(14px) rotate(4deg); z-index: 1; }
+    .fan-card-5 { transform: translateY(44px) rotate(8deg); }
+    .fan-card:hover { z-index: 3; }
+}
