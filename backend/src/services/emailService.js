@@ -1,35 +1,42 @@
-import nodemailer from 'nodemailer';
-
-// Brevo SMTP relay. Login and key come from Brevo > Settings > SMTP & API > SMTP.
-const SMTP_HOST = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
-const SMTP_PORT = Number(process.env.BREVO_SMTP_PORT || 587);
+// Brevo's web API. Hosts like Render's free plan block SMTP ports, but HTTPS always works.
+// The key comes from Brevo > Settings > SMTP & API > API keys (not the SMTP key).
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const TIMEOUT_MS = 15000;
 
 // Must be a sender verified in Brevo (Senders, Domains & Dedicated IPs > Senders)
 const FROM = {
-  address: process.env.EMAIL_FROM_ADDRESS,
+  email: process.env.EMAIL_FROM_ADDRESS,
   name: process.env.EMAIL_FROM_NAME || 'MeetTask',
 };
 
-const missing = ['BREVO_SMTP_LOGIN', 'BREVO_SMTP_KEY', 'EMAIL_FROM_ADDRESS'].filter((k) => !process.env[k]);
+const missing = ['BREVO_API_KEY', 'EMAIL_FROM_ADDRESS'].filter((k) => !process.env[k]);
 if (missing.length) console.error(`Missing ${missing.join(', ')} — emails will not be sent`);
-
-let transporter = null;
 
 const sendEmail = async ({ to, subject, html, text }) => {
   if (missing.length) throw new Error(`Email is not configured: set ${missing.join(', ')}`);
 
-  transporter ||= nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_PORT === 465, // 587 upgrades to TLS via STARTTLS
-    auth: { user: process.env.BREVO_SMTP_LOGIN, pass: process.env.BREVO_SMTP_KEY },
-    // Fail fast when the mail server cannot be reached instead of hanging for minutes
-    connectionTimeout: 7000,
-    greetingTimeout: 7000,
-    socketTimeout: 15000,
+  const response = await fetch(BREVO_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'api-key': process.env.BREVO_API_KEY,
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    body: JSON.stringify({
+      sender: FROM,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
   });
 
-  return transporter.sendMail({ from: FROM, to, subject, html, text });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw new Error(`Brevo refused the email (${response.status}): ${detail?.message || 'no reason given'}`);
+  }
+  return response.json().catch(() => ({}));
 };
 
 const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
