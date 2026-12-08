@@ -65,7 +65,7 @@ const Sidebar = ({ expanded, onToggle }) => {
                     onClick={openCreate}
                     aria-label="New task"
                     className={`group relative flex items-center gap-2 h-10 mb-4 rounded-lg font-semibold text-sm transition-opacity hover:opacity-90 ${expanded ? "px-3" : "justify-center"}`}
-                    style={{ background: "var(--accent-secondary)", color: "#111827" }}
+                    style={{ background: "var(--accent-secondary)", color: "var(--accent-on)" }}
                 >
                     <Plus className="w-5 h-5 shrink-0" />
                     {expanded && <span>New task</span>}
@@ -109,7 +109,7 @@ const Sidebar = ({ expanded, onToggle }) => {
                         );
                     })}
                     <button onClick={openCreate} className="flex flex-col items-center gap-0.5 py-1.5" aria-label="New task">
-                        <span className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: "var(--accent-secondary)", color: "#111827" }}>
+                        <span className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: "var(--accent-secondary)", color: "var(--accent-on)" }}>
                             <Plus className="w-4 h-4" />
                         </span>
                         <span className="text-[11px] font-medium" style={{ color: "var(--text-tertiary)" }}>New task</span>

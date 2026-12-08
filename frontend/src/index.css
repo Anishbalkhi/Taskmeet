@@ -19,53 +19,56 @@
 
 :root,
 [data-theme="dark"] {
-    /* Background Colors - Unified */
-    --bg-primary: #1a1a1a;
-    --bg-secondary: #1a1a1a;
-    --bg-tertiary: #1a1a1a;
-    --bg-elevated: #1a1a1a;
-    --bg-hover: #2a2a2a;
-    --bg-active: #333333;
+    /* Paper and ink: deep navy paper, cream ink */
+    --bg-primary: #14151f;
+    --bg-secondary: #191a27;
+    --bg-tertiary: #1f2130;
+    --bg-elevated: #1d1f2e;
+    --bg-hover: #272a3d;
+    --bg-active: #313450;
 
     /* Text Colors */
-    --text-primary: #ffffff;
-    --text-secondary: #d1d5db;
-    --text-tertiary: #9ca3af;
-    --text-muted: #6b7280;
-    --text-inverse: #1f2937;
+    --text-primary: #f3efe4;
+    --text-secondary: #d6d2c8;
+    --text-tertiary: #a5a3ab;
+    --text-muted: #7d7c88;
+    --text-inverse: #14141f;
 
     /* Label colours for status, priority, due dates and roles */
     --tone-gray: #9ca3af;
-    --tone-blue: #60a5fa;
-    --tone-red: #f87171;
+    --tone-blue: #8fa2ff;
+    --tone-red: #ff7a66;
     --tone-green: #4ade80;
     --tone-amber: #fbbf24;
-    --tone-indigo: #a5b4fc;
+    --tone-indigo: #b9b0ff;
 
     /* Border Colors */
-    --border-primary: #2d2d2d;
-    --border-secondary: #3d3d3d;
-    --border-hover: #6b7280;
+    --border-primary: #34364a;
+    --border-secondary: #4a4d66;
+    --border-hover: #8b8ca0;
 
-    /* Accent Colors */
-    --accent-primary: #ffffff;
-    --accent-secondary: #ccff00;
-    --accent-hover: #f3f4f6;
+    /* Accent Colors: cobalt, with tomato and pink as extras */
+    --accent-primary: #f3efe4;
+    --accent-secondary: #4f6bff;
+    --accent-on: #fffdf7;
+    --accent-hover: #ffffff;
+    --retro-red: #ff5a3d;
+    --retro-pink: #f7b6c8;
 
-    /* UI Element Colors - Unified */
-    --card-bg: #1a1a1a;
-    --card-border: #2D2D2D;
-    --input-bg: #1a1a1a;
-    --input-border: #374151;
-    --scrollbar-track: #1a1a1a;
-    --scrollbar-thumb: #4b5563;
-    --scrollbar-hover: #6b7280;
+    /* UI Element Colors */
+    --card-bg: #1d1f2e;
+    --card-border: #f3efe4;
+    --input-bg: #191a27;
+    --input-border: #8b8ca0;
+    --scrollbar-track: #14151f;
+    --scrollbar-thumb: #4a4d66;
+    --scrollbar-hover: #8b8ca0;
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+    /* Shadows: hard offset, no blur */
+    --shadow-sm: 2px 2px 0 #f3efe4;
+    --shadow-md: 3px 3px 0 #f3efe4;
+    --shadow-lg: 4px 4px 0 #f3efe4;
+    --shadow-xl: 6px 6px 0 #f3efe4;
 }
 
 /* ==========================================
@@ -73,53 +76,56 @@
    ========================================== */
 
 [data-theme="light"] {
-    /* Background Colors */
-    --bg-primary: #ffffff;
-    --bg-secondary: #f9fafb;
-    --bg-tertiary: #f3f4f6;
-    --bg-elevated: #ffffff;
-    --bg-hover: #f3f4f6;
-    --bg-active: #e5e7eb;
+    /* Paper and ink: off-white paper, navy-black ink */
+    --bg-primary: #f3efe4;
+    --bg-secondary: #ebe6d8;
+    --bg-tertiary: #e4dece;
+    --bg-elevated: #fffdf7;
+    --bg-hover: #e9e3d3;
+    --bg-active: #ddd6c3;
 
     /* Text Colors */
-    --text-primary: #111827;
-    --text-secondary: #374151;
-    --text-tertiary: #6b7280;
-    --text-muted: #858c98;
-    --text-inverse: #ffffff;
+    --text-primary: #14141f;
+    --text-secondary: #33344a;
+    --text-tertiary: #5a5b70;
+    --text-muted: #77788b;
+    --text-inverse: #fffdf7;
 
     /* Label colours for status, priority, due dates and roles */
     --tone-gray: #4b5563;
-    --tone-blue: #1d4ed8;
-    --tone-red: #dc2626;
+    --tone-blue: #2540c4;
+    --tone-red: #c8321c;
     --tone-green: #15803d;
-    --tone-amber: #b45309;
+    --tone-amber: #a85a08;
     --tone-indigo: #4f46e5;
 
     /* Border Colors */
-    --border-primary: #e5e7eb;
-    --border-secondary: #d1d5db;
-    --border-hover: #9ca3af;
+    --border-primary: #cfc9ba;
+    --border-secondary: #a9a394;
+    --border-hover: #5a5b70;
 
-    /* Accent Colors */
-    --accent-primary: #111827;
-    --accent-secondary: #ccff00;
-    --accent-hover: #1f2937;
+    /* Accent Colors: cobalt, with tomato and pink as extras */
+    --accent-primary: #14141f;
+    --accent-secondary: #2f4de0;
+    --accent-on: #fffdf7;
+    --accent-hover: #2a2b3d;
+    --retro-red: #ef4a30;
+    --retro-pink: #f7b6c8;
 
     /* UI Element Colors */
-    --card-bg: #ffffff;
-    --card-border: #e5e7eb;
-    --input-bg: #f9fafb;
-    --input-border: #d1d5db;
-    --scrollbar-track: #f3f4f6;
-    --scrollbar-thumb: #d1d5db;
-    --scrollbar-hover: #9ca3af;
+    --card-bg: #fffdf7;
+    --card-border: #14141f;
+    --input-bg: #fffdf7;
+    --input-border: #14141f;
+    --scrollbar-track: #ebe6d8;
+    --scrollbar-thumb: #a9a394;
+    --scrollbar-hover: #5a5b70;
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    /* Shadows: hard offset, no blur */
+    --shadow-sm: 2px 2px 0 #14141f;
+    --shadow-md: 3px 3px 0 #14141f;
+    --shadow-lg: 4px 4px 0 #14141f;
+    --shadow-xl: 6px 6px 0 #14141f;
 }
 
 /* Base Typography */
@@ -322,7 +328,7 @@ select option {
 /* The gradients above are dark-on-light; on the dark theme they were nearly invisible. */
 [data-theme="dark"] .text-gradient,
 [data-theme="dark"] .text-gradient-fast {
-    background-image: linear-gradient(120deg, #ffffff 0%, #e5e7eb 25%, #ccff00 50%, #e5e7eb 75%, #ffffff 100%);
+    background-image: linear-gradient(120deg, #ffffff 0%, #e5e7eb 25%, var(--accent-secondary) 50%, #e5e7eb 75%, #ffffff 100%);
 }
 
 /* Holographic Text Effect - Dark */
@@ -388,18 +394,18 @@ select option {
     0%,
     100% {
         text-shadow:
-            0 0 5px rgba(204, 255, 0, 0.5),
-            0 0 10px rgba(204, 255, 0, 0.4),
-            0 0 20px rgba(204, 255, 0, 0.3),
-            0 0 40px rgba(204, 255, 0, 0.2);
+            0 0 5px rgba(47, 77, 224, 0.5),
+            0 0 10px rgba(47, 77, 224, 0.4),
+            0 0 20px rgba(47, 77, 224, 0.3),
+            0 0 40px rgba(47, 77, 224, 0.2);
     }
 
     50% {
         text-shadow:
-            0 0 10px rgba(204, 255, 0, 0.8),
-            0 0 20px rgba(204, 255, 0, 0.6),
-            0 0 30px rgba(204, 255, 0, 0.4),
-            0 0 60px rgba(204, 255, 0, 0.3);
+            0 0 10px rgba(47, 77, 224, 0.8),
+            0 0 20px rgba(47, 77, 224, 0.6),
+            0 0 30px rgba(47, 77, 224, 0.4),
+            0 0 60px rgba(47, 77, 224, 0.3);
     }
 }
 
@@ -541,15 +547,15 @@ select option {
 
     0%,
     100% {
-        box-shadow: 0 0 5px rgba(204, 255, 0, 0.3),
-            0 0 10px rgba(204, 255, 0, 0.2),
-            0 0 15px rgba(204, 255, 0, 0.1);
+        box-shadow: 0 0 5px rgba(47, 77, 224, 0.3),
+            0 0 10px rgba(47, 77, 224, 0.2),
+            0 0 15px rgba(47, 77, 224, 0.1);
     }
 
     50% {
-        box-shadow: 0 0 10px rgba(204, 255, 0, 0.6),
-            0 0 20px rgba(204, 255, 0, 0.4),
-            0 0 30px rgba(204, 255, 0, 0.2);
+        box-shadow: 0 0 10px rgba(47, 77, 224, 0.6),
+            0 0 20px rgba(47, 77, 224, 0.4),
+            0 0 30px rgba(47, 77, 224, 0.2);
     }
 }
 
@@ -2163,34 +2169,8 @@ img, video, iframe, canvas, svg {
 /* Landing page retro skin: paper background, ink outlines, hard offset shadows.
    Scoped to .retro so the dashboard keeps its own look. */
 .retro {
-    --retro-orange: #f26a3d;
-    --retro-teal: #3fb8a6;
-    --accent-secondary: #ffc533;
-    --bg-primary: #f6ecd2;
-    --bg-secondary: #ece2cb;
-    --bg-tertiary: #e6dbc1;
-    --bg-hover: #e6dbc1;
-    --bg-elevated: #fffaf0;
-    --text-primary: #221a12;
-    --text-secondary: #3a342a;
-    --text-tertiary: #5b5344;
-    --text-muted: #7b725f;
-    --border-primary: #221a12;
-    --border-secondary: #221a12;
-}
-
-[data-theme="dark"] .retro {
-    --bg-primary: #1f1912;
-    --bg-secondary: #221e18;
-    --bg-tertiary: #2b261e;
-    --bg-hover: #2b261e;
-    --bg-elevated: #25211a;
-    --text-primary: #f4ecd9;
-    --text-secondary: #ddd3bd;
-    --text-tertiary: #b5ab95;
-    --text-muted: #8f8672;
-    --border-primary: #f4ecd9;
-    --border-secondary: #f4ecd9;
+    --border-primary: var(--text-primary);
+    --border-secondary: var(--text-primary);
 }
 
 .retro h1,
@@ -2255,8 +2235,8 @@ img, video, iframe, canvas, svg {
     padding: 0.25rem 0.625rem;
     border: 2px solid var(--text-primary);
     border-radius: 999px;
-    background: var(--retro-orange);
-    color: #111827;
+    background: var(--retro-red);
+    color: #14141f;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     font-weight: 600;
@@ -2287,4 +2267,40 @@ img, video, iframe, canvas, svg {
     .retro-btn {
         transition: none;
     }
+}
+
+/* App-wide retro cards: anything drawn with the card border gets an ink outline and a hard shadow */
+[style*="var(--card-border)"] {
+    border-width: 2px !important;
+    box-shadow: 4px 4px 0 var(--card-border);
+}
+
+.retro-flat[style*="var(--card-border)"] {
+    box-shadow: none;
+}
+
+/* Main action buttons: cobalt, outlined, and they press into their shadow */
+button.bg-gray-900,
+a.bg-gray-900,
+button[style*="background: var(--accent-primary)"],
+a[style*="background: var(--accent-primary)"][class*="px-"] {
+    background: var(--accent-secondary) !important;
+    color: var(--accent-on) !important;
+    border: 2px solid var(--text-primary);
+    box-shadow: 3px 3px 0 var(--text-primary);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+button[style*="background: var(--accent-secondary)"] {
+    border: 2px solid var(--text-primary);
+    box-shadow: 2px 2px 0 var(--text-primary);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+button.bg-gray-900:active:not(:disabled),
+button[style*="background: var(--accent-primary)"]:active:not(:disabled),
+a[style*="background: var(--accent-primary)"][class*="px-"]:active,
+button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--text-primary);
 }

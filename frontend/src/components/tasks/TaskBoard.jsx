@@ -271,7 +271,7 @@ const BoardView = ({ tasks, statuses, showAssignee }) => {
                         onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverStatus(status.value); } }}
                         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverStatus(null); }}
                         onDrop={(e) => { e.preventDefault(); drop(status.value); }}
-                        className="w-[17.5rem] sm:w-72 lg:w-auto lg:flex-1 lg:min-w-0 shrink-0 snap-start rounded-xl p-2.5 flex flex-col"
+                        className="w-[17.5rem] sm:w-72 lg:w-auto lg:flex-1 lg:min-w-0 shrink-0 snap-start rounded-xl p-2.5 flex flex-col retro-flat"
                         style={{ background: "var(--bg-secondary)", border: `1px solid ${isOver ? "var(--text-primary)" : "var(--card-border)"}` }}
                     >
                         <header className="flex items-center gap-2 px-1.5 pt-1 pb-3">

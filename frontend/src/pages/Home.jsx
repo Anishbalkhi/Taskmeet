@@ -6,9 +6,10 @@ import { useAuth } from "../context/AuthContext";
 import ThemeToggle from "../components/ThemeToggle";
 
 const line = "2px solid var(--border-primary)";
-const INK = "#221a12"; // text that sits on the accent colours, same in light and dark mode
-const lime = { background: "var(--accent-secondary)", color: INK };
-const primaryButton = { background: "var(--accent-secondary)", color: INK };
+const INK = "#14141f"; // text that sits on the tomato and pink surfaces, same in light and dark mode
+const ON = "var(--accent-on)"; // text that sits on the cobalt accent
+const lime = { background: "var(--accent-secondary)", color: ON };
+const primaryButton = { background: "var(--accent-secondary)", color: ON };
 const floatCard = { background: "var(--bg-elevated)" };
 const track = "color-mix(in srgb, var(--text-primary) 16%, transparent)";
 const mono = { fontFamily: "var(--font-mono)" };
@@ -34,8 +35,8 @@ const steps = [
 const tiles = [
   { title: "Roles that fit a team", text: "Owner, admin, manager and member, each with the right permissions." },
   { title: "Notifications", text: "Know the moment you are invited to a workspace or given a task." },
-  { title: "Overdue is obvious", text: "Late and due-soon tasks are highlighted so nothing slips.", tone: "var(--retro-orange)" },
-  { title: "Your view, team view", text: "One page for your own tasks, one for everything the team is doing.", tone: "var(--retro-teal)" },
+  { title: "Overdue is obvious", text: "Late and due-soon tasks are highlighted so nothing slips.", tone: "var(--retro-red)" },
+  { title: "Your view, team view", text: "One page for your own tasks, one for everything the team is doing.", tone: "var(--retro-pink)" },
 ];
 
 const wideTiles = [
@@ -137,8 +138,8 @@ const fanCards = [
       <>
         <p className="text-[10px] uppercase mb-2" style={{ ...mono, letterSpacing: "0.08em", opacity: 0.7 }}>Follow-through</p>
         <p className="text-5xl font-semibold leading-none" style={{ letterSpacing: "-0.04em", fontFamily: "var(--font-heading)" }}>67%</p>
-        <div className="h-1.5 rounded-full overflow-hidden mt-4" style={{ background: "rgba(17,24,39,0.18)" }}>
-          <div className="h-full rounded-full" style={{ width: "67%", background: INK }} />
+        <div className="h-1.5 rounded-full overflow-hidden mt-4" style={{ background: "rgba(255,253,247,0.28)" }}>
+          <div className="h-full rounded-full" style={{ width: "67%", background: ON }} />
         </div>
         <p className="text-[11px] font-medium mt-2">2 of 3 done · 1 still open</p>
       </>
@@ -210,7 +211,7 @@ const NotesDemo = () => {
   return (
     <div ref={ref} className="retro-card mt-14 rounded-xl overflow-hidden" style={{ background: "var(--bg-elevated)" }} aria-hidden="true">
       <div className="flex items-center gap-2 px-4 py-2.5 text-[11px] font-semibold uppercase" style={{ ...mono, ...lime, borderBottom: line, letterSpacing: "0.08em" }}>
-        <span className="w-2 h-2 rounded-full" style={{ background: INK }} /> Watch it work
+        <span className="w-2 h-2 rounded-full" style={{ background: ON }} /> Watch it work
       </div>
       <div className="grid md:grid-cols-2">
         <div className="p-5 sm:p-6 min-h-[190px]" style={{ borderBottom: line }}>
@@ -351,7 +352,7 @@ const Home = () => {
             <Reveal key={step.title} delay={index * 0.08} className="flex flex-col">
               <span
                 className="retro-tab self-start px-3 py-1.5 text-[11px] font-semibold uppercase rounded-t-lg"
-                style={{ ...mono, letterSpacing: "0.1em", ...(index === 2 ? { background: "var(--retro-teal)", color: INK } : index === 1 ? { background: "var(--retro-orange)", color: INK } : lime) }}
+                style={{ ...mono, letterSpacing: "0.1em", ...(index === 2 ? { background: "var(--retro-pink)", color: INK } : index === 1 ? { background: "var(--retro-red)", color: INK } : lime) }}
               >
                 Step 0{index + 1}
               </span>
@@ -383,8 +384,8 @@ const Home = () => {
               {[["Weekly sync", 67, "2 of 3"], ["Client kickoff", 100, "5 of 5"], ["Sprint planning", 40, "2 of 5"]].map(([name, percent, count]) => (
                 <div key={name} className="flex items-center gap-3 text-xs font-medium">
                   <span className="w-28 truncate">{name}</span>
-                  <span className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(17,24,39,0.14)", border: `1.5px solid ${INK}` }}>
-                    <span className="block h-full rounded-full" style={{ width: `${percent}%`, background: INK }} />
+                  <span className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(255,253,247,0.2)", border: `1.5px solid ${ON}` }}>
+                    <span className="block h-full rounded-full" style={{ width: `${percent}%`, background: ON }} />
                   </span>
                   <span className="w-10 text-right">{count}</span>
                 </div>
@@ -417,7 +418,7 @@ const Home = () => {
           <p className="text-xs uppercase mb-6" style={{ ...mono, color: "var(--text-tertiary)", letterSpacing: "0.14em" }}>After the meeting</p>
           <p className="font-extrabold" style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(2.5rem, 10vw, 8rem)", lineHeight: 0.98, letterSpacing: "-0.045em" }}>
             Meetings end.<br />
-            The work <span className="retro-mark inline-block px-[0.12em] rounded-[0.08em]" style={{ background: "var(--retro-orange)", color: INK }}>shouldn't.</span>
+            The work <span className="retro-mark inline-block px-[0.12em] rounded-[0.08em]" style={{ background: "var(--retro-red)", color: INK }}>shouldn't.</span>
           </p>
         </Reveal>
       </section>
