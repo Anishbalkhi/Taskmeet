@@ -2137,11 +2137,13 @@ img, video, iframe, canvas, svg {
 /* ==========================================
    LANDING PAGE: fan of product cards under the headline
    ========================================== */
-.hero-fan {
+.hero-fan,
+.board-scroll {
     scrollbar-width: none;
 }
 
-.hero-fan::-webkit-scrollbar {
+.hero-fan::-webkit-scrollbar,
+.board-scroll::-webkit-scrollbar {
     display: none;
 }
 
@@ -2156,4 +2158,133 @@ img, video, iframe, canvas, svg {
     .fan-card-4 { transform: translateY(14px) rotate(4deg); z-index: 1; }
     .fan-card-5 { transform: translateY(44px) rotate(8deg); }
     .fan-card:hover { z-index: 3; }
+}
+
+/* Landing page retro skin: paper background, ink outlines, hard offset shadows.
+   Scoped to .retro so the dashboard keeps its own look. */
+.retro {
+    --retro-orange: #f26a3d;
+    --retro-teal: #3fb8a6;
+    --accent-secondary: #ffc533;
+    --bg-primary: #f6ecd2;
+    --bg-secondary: #ece2cb;
+    --bg-tertiary: #e6dbc1;
+    --bg-hover: #e6dbc1;
+    --bg-elevated: #fffaf0;
+    --text-primary: #221a12;
+    --text-secondary: #3a342a;
+    --text-tertiary: #5b5344;
+    --text-muted: #7b725f;
+    --border-primary: #221a12;
+    --border-secondary: #221a12;
+}
+
+[data-theme="dark"] .retro {
+    --bg-primary: #1f1912;
+    --bg-secondary: #221e18;
+    --bg-tertiary: #2b261e;
+    --bg-hover: #2b261e;
+    --bg-elevated: #25211a;
+    --text-primary: #f4ecd9;
+    --text-secondary: #ddd3bd;
+    --text-tertiary: #b5ab95;
+    --text-muted: #8f8672;
+    --border-primary: #f4ecd9;
+    --border-secondary: #f4ecd9;
+}
+
+.retro h1,
+.retro h2 {
+    font-weight: 800;
+}
+
+.retro-dots {
+    background-image: radial-gradient(color-mix(in srgb, var(--text-primary) 22%, transparent) 1px, transparent 1.5px);
+    background-size: 22px 22px;
+}
+
+.retro-card {
+    border: 2px solid var(--text-primary);
+    box-shadow: 5px 5px 0 var(--text-primary);
+}
+
+.retro-card-off {
+    border: 2px dashed var(--text-muted);
+}
+
+.retro-tab {
+    border: 2px solid var(--text-primary);
+    border-bottom: 0;
+}
+
+.retro-mark {
+    border: 2px solid var(--text-primary);
+    box-shadow: 4px 4px 0 var(--text-primary);
+}
+
+.retro-btn {
+    border: 2px solid var(--text-primary);
+    box-shadow: 4px 4px 0 var(--text-primary);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.retro-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--text-primary);
+}
+
+.retro-btn:active {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--text-primary);
+}
+
+.retro-btn-sm {
+    box-shadow: 3px 3px 0 var(--text-primary);
+}
+
+.retro-btn-sm:hover {
+    box-shadow: 4px 4px 0 var(--text-primary);
+}
+
+.retro-btn-sm:active {
+    transform: translate(3px, 3px);
+}
+
+.retro-sticker {
+    display: inline-block;
+    padding: 0.25rem 0.625rem;
+    border: 2px solid var(--text-primary);
+    border-radius: 999px;
+    background: var(--retro-orange);
+    color: #111827;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: rotate(-2deg);
+}
+
+.retro-card-off .retro-sticker {
+    color: var(--text-tertiary);
+    border-style: dashed;
+    border-color: var(--text-muted);
+    transform: none;
+}
+
+.retro-plus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 2px solid var(--text-primary);
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .retro-btn {
+        transition: none;
+    }
 }

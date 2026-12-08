@@ -1,14 +1,16 @@
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, FileText, CalendarDays, Sparkles } from "lucide-react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
+import { ArrowRight, Check, FileText, CalendarDays, Sparkles, Plus } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import ThemeToggle from "../components/ThemeToggle";
 
-const line = "1px solid var(--border-primary)";
-const INK = "#111827"; // text that sits on the lime accent, same in light and dark mode
+const line = "2px solid var(--border-primary)";
+const INK = "#221a12"; // text that sits on the accent colours, same in light and dark mode
 const lime = { background: "var(--accent-secondary)", color: INK };
-const primaryButton = { background: "var(--accent-primary)", color: "var(--text-inverse)" };
-const floatCard = { background: "var(--bg-elevated)", border: "1px solid var(--border-secondary)", boxShadow: "var(--shadow-xl)" };
+const primaryButton = { background: "var(--accent-secondary)", color: INK };
+const floatCard = { background: "var(--bg-elevated)" };
+const track = "color-mix(in srgb, var(--text-primary) 16%, transparent)";
 const mono = { fontFamily: "var(--font-mono)" };
 
 const steps = [
@@ -32,8 +34,8 @@ const steps = [
 const tiles = [
   { title: "Roles that fit a team", text: "Owner, admin, manager and member, each with the right permissions." },
   { title: "Notifications", text: "Know the moment you are invited to a workspace or given a task." },
-  { title: "Overdue is obvious", text: "Late and due-soon tasks are highlighted so nothing slips.", inverse: true },
-  { title: "Your view, team view", text: "One page for your own tasks, one for everything the team is doing." },
+  { title: "Overdue is obvious", text: "Late and due-soon tasks are highlighted so nothing slips.", tone: "var(--retro-orange)" },
+  { title: "Your view, team view", text: "One page for your own tasks, one for everything the team is doing.", tone: "var(--retro-teal)" },
 ];
 
 const wideTiles = [
@@ -81,13 +83,13 @@ const Reveal = ({ children, delay = 0, className = "", style }) => {
 };
 
 const Bar = ({ percent, done }) => (
-  <div className="h-1 rounded-full overflow-hidden" style={{ background: "var(--border-primary)" }}>
+  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: track }}>
     <div className="h-full rounded-full" style={{ width: `${percent}%`, background: done ? "var(--tone-green)" : "var(--text-primary)" }} />
   </div>
 );
 
 const Tick = ({ on = true }) => (
-  <span className="w-3.5 h-3.5 rounded-[4px] flex items-center justify-center shrink-0" style={on ? lime : { border: "1px solid var(--border-secondary)" }}>
+  <span className="w-3.5 h-3.5 rounded-[4px] flex items-center justify-center shrink-0" style={on ? { ...lime, border: "1.5px solid var(--text-primary)" } : { border: "1.5px solid var(--text-primary)" }}>
     {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
   </span>
 );
@@ -124,7 +126,7 @@ const fanCards = [
             <p key={task} className="flex items-center gap-2"><Tick /> <span className="truncate">{task}</span></p>
           ))}
         </div>
-        <p className="mt-3 text-[11px] font-semibold text-center py-1.5 rounded-md" style={primaryButton}>Create 3 tasks</p>
+        <p className="mt-3 text-[11px] font-semibold text-center py-1.5 rounded-md" style={{ ...primaryButton, border: "1.5px solid var(--text-primary)" }}>Create 3 tasks</p>
       </>
     ),
   },
@@ -176,6 +178,83 @@ const fanCards = [
   },
 ];
 
+const demoNotes = ["- Send the client proposal by Friday", "- Book the venue for the offsite", "- Review the pricing page tomorrow"];
+const demoTasks = [
+  { title: "Send the client proposal", due: "Fri" },
+  { title: "Book the venue", due: "No date" },
+  { title: "Review the pricing page", due: "Tomorrow" },
+];
+const DEMO_STEPS = 12;
+
+/** Looping walkthrough: notes appear, tasks are found, then get ticked off while the score fills. */
+const NotesDemo = () => {
+  const reduce = useReducedMotion();
+  const ref = useRef(null);
+  const inView = useInView(ref, { margin: "-80px" });
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (reduce || !inView) return undefined;
+    const timer = setInterval(() => setTick((t) => (t + 1) % DEMO_STEPS), 850);
+    return () => clearInterval(timer);
+  }, [reduce, inView]);
+
+  // People who prefer reduced motion see the finished state instead of the loop
+  const step = reduce ? 9 : tick;
+  const notesShown = Math.min(step + 1, 3);
+  const tasksShown = Math.max(0, Math.min(step - 3, 3));
+  const doneCount = Math.max(0, Math.min(step - 7, 2));
+  const percent = Math.round((doneCount / 3) * 100);
+  const fade = (visible) => ({ opacity: visible ? 1 : 0, transform: visible ? "none" : "translateY(6px)", transition: "opacity 0.35s ease, transform 0.35s ease" });
+
+  return (
+    <div ref={ref} className="retro-card mt-14 rounded-xl overflow-hidden" style={{ background: "var(--bg-elevated)" }} aria-hidden="true">
+      <div className="flex items-center gap-2 px-4 py-2.5 text-[11px] font-semibold uppercase" style={{ ...mono, ...lime, borderBottom: line, letterSpacing: "0.08em" }}>
+        <span className="w-2 h-2 rounded-full" style={{ background: INK }} /> Watch it work
+      </div>
+      <div className="grid md:grid-cols-2">
+        <div className="p-5 sm:p-6 min-h-[190px]" style={{ borderBottom: line }}>
+          <p className="text-[11px] uppercase mb-3" style={{ ...mono, color: "var(--text-muted)", letterSpacing: "0.08em" }}>1 · Your notes</p>
+          <p className="text-sm font-semibold mb-2">Weekly sync</p>
+          <div className="space-y-1.5 text-sm" style={{ ...mono, color: "var(--text-tertiary)" }}>
+            {demoNotes.map((note, index) => <p key={note} style={fade(index < notesShown)}>{note}</p>)}
+          </div>
+        </div>
+        <div className="p-5 sm:p-6 min-h-[190px] md:border-l" style={{ borderColor: "var(--border-primary)", borderBottom: line }}>
+          <p className="text-[11px] uppercase mb-3" style={{ ...mono, color: "var(--text-muted)", letterSpacing: "0.08em" }}>
+            2 · {step === 3 ? "Finding tasks…" : tasksShown ? `Found ${tasksShown} task${tasksShown === 1 ? "" : "s"}` : "Tasks"}
+          </p>
+          <div className="space-y-2">
+            {demoTasks.map((task, index) => (
+              <div key={task.title} className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm" style={{ border: line, ...fade(index < tasksShown) }}>
+                <Tick on={index < doneCount} />
+                <span className="flex-1 truncate" style={{ textDecoration: index < doneCount ? "line-through" : "none", color: index < doneCount ? "var(--text-muted)" : "var(--text-primary)" }}>{task.title}</span>
+                <span className="text-xs shrink-0" style={{ color: "var(--text-tertiary)" }}>{task.due}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-4 px-5 sm:px-6 py-4">
+        <p className="text-[11px] uppercase shrink-0" style={{ ...mono, color: "var(--text-muted)", letterSpacing: "0.08em" }}>3 · Follow-through</p>
+        <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: track, border: "1.5px solid var(--text-primary)" }}>
+          <div className="h-full rounded-full" style={{ width: `${percent}%`, background: "var(--accent-secondary)", transition: "width 0.5s ease" }} />
+        </div>
+        <p className="text-sm font-semibold w-10 text-right">{percent}%</p>
+      </div>
+    </div>
+  );
+};
+
+const faqs = [
+  { q: "Do I need to record the meeting?", a: "No. MeetTask does not join or record calls. You paste the notes you already typed, or a transcript from whatever tool you use." },
+  { q: "What kind of notes work?", a: "Bullets or plain lines, up to 20,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
+  { q: "Are tasks created without asking me?", a: "No. You always see the list first. Rename a task, change its owner, date or priority, untick what you don't need, and only then create them." },
+  { q: "What is the follow-through score?", a: "The share of a meeting's action items that are finished. Each meeting has its own page showing the score, the open items and who they are with." },
+  { q: "Who can see my team's tasks?", a: "Only the people you invite to the workspace. Each workspace is separate, with owner, admin, manager and member roles." },
+  { q: "Is it free?", a: "Yes. Everything available today is free. A paid plan with extra features is planned for later." },
+];
+
 const Home = () => {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -190,7 +269,7 @@ const Home = () => {
   const startText = token ? "Open dashboard" : "Get started";
 
   return (
-    <div className="min-h-screen overflow-x-clip" style={{ background: "var(--bg-primary)", color: "var(--text-primary)" }}>
+    <div className="retro min-h-screen overflow-x-clip" style={{ background: "var(--bg-primary)", color: "var(--text-primary)" }}>
       <nav className="sticky top-0 z-50" style={{ background: "var(--bg-primary)", borderBottom: line }}>
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2 font-semibold text-lg" style={{ color: "var(--text-primary)" }}>
@@ -198,9 +277,10 @@ const Home = () => {
             MeetTask
           </Link>
 
-          <div className="hidden md:flex items-center gap-8 text-sm" style={{ color: "var(--text-tertiary)" }}>
+          <div className="hidden lg:flex items-center gap-8 text-sm whitespace-nowrap" style={{ color: "var(--text-tertiary)" }}>
             <a href="#how" className="py-2 hover:underline underline-offset-4">How it works</a>
             <a href="#features" className="py-2 hover:underline underline-offset-4">What you get</a>
+            <a href="#faq" className="py-2 hover:underline underline-offset-4">Questions</a>
             <a href="#pricing" className="py-2 hover:underline underline-offset-4">Pricing</a>
           </div>
 
@@ -209,12 +289,12 @@ const Home = () => {
             {token ? (
               <>
                 <Link to="/dashboard" className="hidden sm:inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Dashboard</Link>
-                <button onClick={handleLogout} className="text-sm font-medium px-4 py-2 rounded-md" style={primaryButton}>Log out</button>
+                <button onClick={handleLogout} className="retro-btn retro-btn-sm text-sm font-semibold px-4 py-2 rounded-md whitespace-nowrap" style={primaryButton}>Log out</button>
               </>
             ) : (
               <>
                 <Link to="/login" className="hidden sm:inline-block text-sm px-3 py-2" style={{ color: "var(--text-secondary)" }}>Log in</Link>
-                <Link to="/register" className="text-sm font-medium px-4 py-2 rounded-md" style={primaryButton}>Get started</Link>
+                <Link to="/register" className="retro-btn retro-btn-sm text-sm font-semibold px-4 py-2 rounded-md whitespace-nowrap" style={primaryButton}>Get started</Link>
               </>
             )}
           </div>
@@ -222,34 +302,33 @@ const Home = () => {
       </nav>
 
       {/* Hero: headline, then a fan of small product cards */}
-      <header className="relative pt-16 sm:pt-24 pb-10 sm:pb-16">
+      <header className="retro-dots relative pt-16 sm:pt-24 pb-10 sm:pb-16">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 text-center">
           <Label center>Meeting notes in · tracked tasks out</Label>
-          <h1 className="font-semibold max-w-4xl mx-auto" style={{ fontSize: "clamp(2.25rem, 6.2vw, 4.5rem)", lineHeight: 1.05, letterSpacing: "-0.035em" }}>
-            Your meeting notes, turned into tasks that <span className="px-2 rounded-md whitespace-nowrap" style={lime}>get done.</span>
+          <h1 className="max-w-4xl mx-auto" style={{ fontSize: "clamp(2.25rem, 6.2vw, 4.5rem)", lineHeight: 1.05, letterSpacing: "-0.035em" }}>
+            Your meeting notes, turned into tasks that <span className="retro-mark px-2 rounded-md whitespace-nowrap" style={lime}>get done.</span>
           </h1>
           <p className="text-base sm:text-xl mt-6 max-w-2xl mx-auto" style={{ color: "var(--text-tertiary)" }}>
             Paste the notes from any meeting. MeetTask pulls out the action items, gives each one an owner and a due date, and shows how much of it actually got done.
           </p>
           <div className="flex items-center justify-center gap-x-6 gap-y-3 flex-wrap mt-9">
-            <Link to={startPath} className="inline-flex items-center gap-2 px-5 py-3 rounded-md text-sm font-medium" style={primaryButton}>
+            <Link to={startPath} className="retro-btn inline-flex items-center gap-2 px-5 py-3 rounded-md text-sm font-semibold" style={primaryButton}>
               {startText} <ArrowRight className="w-4 h-4" />
             </Link>
             <a href="#how" className="py-2 text-sm font-medium hover:underline underline-offset-4" style={{ color: "var(--text-secondary)" }}>
               See how it works
             </a>
           </div>
-          <p className="text-sm mt-5" style={{ color: "var(--text-muted)" }}>Free to use. No credit card required.</p>
+          <p className="mt-6"><span className="retro-sticker">Free to use · No credit card</span></p>
         </div>
 
         <div className="relative mt-12 sm:mt-16" aria-hidden="true">
-          <div className="absolute inset-x-0 top-0 h-full pointer-events-none" style={{ background: "radial-gradient(ellipse 50% 60% at 50% 45%, rgba(204,255,0,0.13), transparent 70%)" }} />
           <div className="hero-fan relative flex items-start gap-4 lg:gap-0 lg:justify-center overflow-x-auto lg:overflow-visible px-5 sm:px-8 pt-4 pb-10 snap-x snap-mandatory">
             {fanCards.map((card, index) => (
               <div key={card.key} className={`fan-card fan-card-${index + 1} shrink-0 snap-center w-60 lg:w-48 xl:w-60 lg:-mx-1`}>
                 <motion.div
-                  className="rounded-xl p-4 text-left h-full"
-                  style={card.accent ? { ...lime, boxShadow: "var(--shadow-xl)" } : floatCard}
+                  className="retro-card rounded-xl p-4 text-left h-full"
+                  style={card.accent ? lime : floatCard}
                   initial={reduce ? false : { opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, delay: 0.15 + index * 0.08, ease: [0.16, 1, 0.3, 1] }}
@@ -271,23 +350,24 @@ const Home = () => {
           {steps.map((step, index) => (
             <Reveal key={step.title} delay={index * 0.08} className="flex flex-col">
               <span
-                className="self-start px-3 py-1.5 text-[11px] font-semibold uppercase rounded-t-lg"
-                style={{ ...mono, letterSpacing: "0.1em", ...(index === 2 ? lime : { background: "var(--text-primary)", color: "var(--bg-primary)" }) }}
+                className="retro-tab self-start px-3 py-1.5 text-[11px] font-semibold uppercase rounded-t-lg"
+                style={{ ...mono, letterSpacing: "0.1em", ...(index === 2 ? { background: "var(--retro-teal)", color: INK } : index === 1 ? { background: "var(--retro-orange)", color: INK } : lime) }}
               >
                 Step 0{index + 1}
               </span>
-              <div className="flex-1 flex flex-col rounded-lg rounded-tl-none p-6" style={{ border: "1px solid var(--text-primary)" }}>
+              <div className="retro-card flex-1 flex flex-col rounded-lg rounded-tl-none p-6" style={{ background: "var(--bg-elevated)" }}>
                 <h3 className="text-xl font-semibold mb-3" style={{ letterSpacing: "-0.02em" }}>{step.title}</h3>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: "var(--text-tertiary)" }}>{step.text}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
                   {step.tags.map((tag) => (
-                    <span key={tag} className="px-2.5 py-1 rounded-full text-xs" style={{ border: line, color: "var(--text-secondary)" }}>{tag}</span>
+                    <span key={tag} className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ border: "1.5px solid var(--text-primary)", color: "var(--text-secondary)" }}>{tag}</span>
                   ))}
                 </div>
               </div>
             </Reveal>
           ))}
         </div>
+        <NotesDemo />
       </section>
 
       {/* What you get: mixed-size tiles */}
@@ -295,7 +375,7 @@ const Home = () => {
         <Label>What you get</Label>
         <h2 className="text-3xl sm:text-4xl font-semibold max-w-xl" style={{ letterSpacing: "-0.025em" }}>Everything a small team needs to finish what it agreed.</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-14">
-          <Reveal className="sm:col-span-2 lg:row-span-2 rounded-xl p-7 sm:p-8 flex flex-col min-h-[320px]" style={lime}>
+          <Reveal className="retro-card sm:col-span-2 lg:row-span-2 rounded-xl p-7 sm:p-8 flex flex-col min-h-[320px]" style={lime}>
             <p className="text-xs uppercase mb-3" style={{ ...mono, letterSpacing: "0.1em", opacity: 0.7 }}>The part other tools skip</p>
             <h3 className="text-2xl sm:text-3xl font-semibold max-w-sm" style={{ letterSpacing: "-0.025em" }}>A follow-through score for every meeting.</h3>
             <p className="text-sm mt-3 max-w-sm" style={{ opacity: 0.8 }}>See how many of the action items from each meeting are actually finished, and which ones are still open.</p>
@@ -303,7 +383,7 @@ const Home = () => {
               {[["Weekly sync", 67, "2 of 3"], ["Client kickoff", 100, "5 of 5"], ["Sprint planning", 40, "2 of 5"]].map(([name, percent, count]) => (
                 <div key={name} className="flex items-center gap-3 text-xs font-medium">
                   <span className="w-28 truncate">{name}</span>
-                  <span className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(17,24,39,0.18)" }}>
+                  <span className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(17,24,39,0.14)", border: `1.5px solid ${INK}` }}>
                     <span className="block h-full rounded-full" style={{ width: `${percent}%`, background: INK }} />
                   </span>
                   <span className="w-10 text-right">{count}</span>
@@ -315,15 +395,15 @@ const Home = () => {
             <Reveal
               key={tile.title}
               delay={0.05 + index * 0.05}
-              className="rounded-xl p-6 flex flex-col justify-end min-h-[152px]"
-              style={tile.inverse ? { background: "var(--text-primary)", color: "var(--bg-primary)" } : { border: line }}
+              className="retro-card rounded-xl p-6 flex flex-col justify-end min-h-[152px]"
+              style={tile.tone ? { background: tile.tone, color: INK } : { background: "var(--bg-elevated)" }}
             >
               <h3 className="text-base font-semibold mb-1.5">{tile.title}</h3>
-              <p className="text-sm leading-relaxed" style={{ color: tile.inverse ? "inherit" : "var(--text-tertiary)", opacity: tile.inverse ? 0.75 : 1 }}>{tile.text}</p>
+              <p className="text-sm leading-relaxed" style={{ color: tile.tone ? "inherit" : "var(--text-tertiary)", opacity: tile.tone ? 0.85 : 1 }}>{tile.text}</p>
             </Reveal>
           ))}
           {wideTiles.map((tile, index) => (
-            <Reveal key={tile.title} delay={index * 0.05} className="sm:col-span-2 rounded-xl p-6" style={{ border: line }}>
+            <Reveal key={tile.title} delay={index * 0.05} className="retro-card sm:col-span-2 rounded-xl p-6" style={{ background: "var(--bg-elevated)" }}>
               <h3 className="text-base font-semibold mb-1.5">{tile.title}</h3>
               <p className="text-sm leading-relaxed" style={{ color: "var(--text-tertiary)" }}>{tile.text}</p>
             </Reveal>
@@ -335,11 +415,32 @@ const Home = () => {
       <section style={{ borderTop: line }}>
         <Reveal className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
           <p className="text-xs uppercase mb-6" style={{ ...mono, color: "var(--text-tertiary)", letterSpacing: "0.14em" }}>After the meeting</p>
-          <p className="font-semibold" style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(2.5rem, 10vw, 8rem)", lineHeight: 0.98, letterSpacing: "-0.045em" }}>
+          <p className="font-extrabold" style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(2.5rem, 10vw, 8rem)", lineHeight: 0.98, letterSpacing: "-0.045em" }}>
             Meetings end.<br />
-            The work <span className="inline-block px-[0.12em] rounded-[0.08em]" style={lime}>shouldn't.</span>
+            The work <span className="retro-mark inline-block px-[0.12em] rounded-[0.08em]" style={{ background: "var(--retro-orange)", color: INK }}>shouldn't.</span>
           </p>
         </Reveal>
+      </section>
+
+      {/* Questions people ask before signing up */}
+      <section id="faq" className="scroll-mt-20 max-w-6xl mx-auto px-5 sm:px-8 py-20" style={{ borderTop: line }}>
+        <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-10 md:gap-16">
+          <div>
+            <Label>Questions</Label>
+            <h2 className="text-3xl sm:text-4xl font-semibold" style={{ letterSpacing: "-0.025em" }}>Good to know before you start.</h2>
+          </div>
+          <div>
+            {faqs.map((faq, index) => (
+              <details key={faq.q} className="group" style={{ borderTop: line, borderBottom: index === faqs.length - 1 ? line : "none" }}>
+                <summary className="flex items-center justify-between gap-4 py-5 cursor-pointer list-none text-base font-semibold [&::-webkit-details-marker]:hidden">
+                  {faq.q}
+                  <span className="retro-plus shrink-0" style={lime}><Plus className="w-3.5 h-3.5 transition-transform group-open:rotate-45" strokeWidth={3} /></span>
+                </summary>
+                <p className="pb-5 pr-8 text-sm leading-relaxed" style={{ color: "var(--text-tertiary)" }}>{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section id="pricing" className="scroll-mt-20 max-w-6xl mx-auto px-5 sm:px-8 py-20" style={{ borderTop: line }}>
@@ -347,8 +448,11 @@ const Home = () => {
         <h2 className="text-3xl sm:text-4xl font-semibold max-w-xl" style={{ letterSpacing: "-0.025em" }}>Free while we build out paid features.</h2>
         <div className="grid md:grid-cols-2 gap-6 mt-14">
           {plans.map((plan) => (
-            <div key={plan.name} className="rounded-lg p-7 sm:p-8 flex flex-col" style={{ border: line, opacity: plan.disabled ? 0.7 : 1 }}>
-              <h3 className="text-base font-semibold">{plan.name}</h3>
+            <div key={plan.name} className={`rounded-lg p-7 sm:p-8 flex flex-col ${plan.disabled ? "retro-card-off" : "retro-card"}`} style={{ background: "var(--bg-elevated)" }}>
+              <h3 className="flex items-center justify-between gap-3 text-base font-semibold">
+                {plan.name}
+                <span className="retro-sticker" style={plan.disabled ? { background: "transparent" } : undefined}>{plan.disabled ? "Later" : "Available now"}</span>
+              </h3>
               <p className="text-sm mt-1" style={{ color: "var(--text-tertiary)" }}>{plan.text}</p>
               <p className="mt-7 mb-7">
                 <span className="text-4xl font-semibold" style={{ letterSpacing: "-0.03em" }}>{plan.price}</span>
@@ -362,11 +466,11 @@ const Home = () => {
                 ))}
               </ul>
               {plan.disabled ? (
-                <span className="mt-auto block text-center text-sm font-medium px-5 py-3 rounded-md cursor-default" style={{ border: line, color: "var(--text-tertiary)" }} aria-disabled="true">
+                <span className="mt-auto block text-center text-sm font-medium px-5 py-3 rounded-md cursor-default" style={{ border: "2px dashed var(--text-muted)", color: "var(--text-tertiary)" }} aria-disabled="true">
                   Not available yet
                 </span>
               ) : (
-                <Link to={startPath} className="mt-auto block text-center text-sm font-medium px-5 py-3 rounded-md" style={primaryButton}>{startText}</Link>
+                <Link to={startPath} className="retro-btn mt-auto block text-center text-sm font-semibold px-5 py-3 rounded-md" style={primaryButton}>{startText}</Link>
               )}
             </div>
           ))}
@@ -381,7 +485,7 @@ const Home = () => {
           </h2>
           <div className="shrink-0">
             <p className="text-base mb-5 max-w-xs" style={{ color: "var(--text-tertiary)" }}>Set up your first workspace in under a minute.</p>
-            <Link to={startPath} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-md text-sm font-semibold" style={lime}>
+            <Link to={startPath} className="retro-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-md text-sm font-semibold" style={lime}>
               {startText} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

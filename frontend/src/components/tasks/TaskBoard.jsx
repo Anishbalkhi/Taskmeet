@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, List, LayoutGrid, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, Sparkles, FileText } from "lucide-react";
+import { Plus, List, LayoutGrid, Columns3, Search, ChevronDown, Check, MoreHorizontal, Pencil, Trash2, CalendarDays, Inbox, FolderPlus, Bell, X, Sparkles, FileText } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useTaskActions } from "../../context/TaskActionsContext";
 import {
@@ -37,7 +37,7 @@ const opensUp = (wrapper, menuHeight) => {
     return window.innerHeight - covered - rect.bottom < menuHeight && rect.top > menuHeight;
 };
 
-export const StatusMenu = ({ task, editable }) => {
+export const StatusMenu = ({ task, editable, align = "left" }) => {
     const { changeStatus } = useTaskActions();
     const [open, setOpen] = useState(false);
     const [up, setUp] = useState(false);
@@ -61,7 +61,7 @@ export const StatusMenu = ({ task, editable }) => {
                 {status.label} <ChevronDown className="w-3 h-3" />
             </button>
             {open && (
-                <div role="menu" className={`absolute left-0 rounded-lg z-30 py-1 min-w-[150px] ${up ? "bottom-full mb-1" : "top-full mt-1"}`} style={menuStyle}>
+                <div role="menu" className={`absolute rounded-lg z-30 py-1 min-w-[150px] ${align === "right" ? "right-0" : "left-0"} ${up ? "bottom-full mb-1" : "top-full mt-1"}`} style={menuStyle}>
                     {STATUS_OPTIONS.map((opt) => (
                         <button
                             key={opt.value}
@@ -246,6 +246,84 @@ const SummaryTiles = ({ tasks }) => {
     );
 };
 
+/** Board view: one column per status. Cards can be dragged to another column, or moved with the status menu. */
+const BoardView = ({ tasks, statuses, showAssignee }) => {
+    const { changeStatus, canChangeStatus, openCreate } = useTaskActions();
+    const [dragId, setDragId] = useState(null);
+    const [overStatus, setOverStatus] = useState(null);
+
+    const drop = (statusValue) => {
+        const task = tasks.find((t) => t.id === dragId);
+        setDragId(null);
+        setOverStatus(null);
+        if (task && getStatus(task.status).value !== statusValue) changeStatus(task, statusValue);
+    };
+
+    return (
+        <div className="board-scroll flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:pb-0 lg:overflow-visible snap-x">
+            {statuses.map((status) => {
+                const column = tasks.filter((t) => getStatus(t.status).value === status.value);
+                const isOver = overStatus === status.value && dragId;
+                return (
+                    <section
+                        key={status.value}
+                        aria-label={`${status.label}, ${column.length} task${column.length === 1 ? "" : "s"}`}
+                        onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverStatus(status.value); } }}
+                        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverStatus(null); }}
+                        onDrop={(e) => { e.preventDefault(); drop(status.value); }}
+                        className="w-[17.5rem] sm:w-72 lg:w-auto lg:flex-1 lg:min-w-0 shrink-0 snap-start rounded-xl p-2.5 flex flex-col"
+                        style={{ background: "var(--bg-secondary)", border: `1px solid ${isOver ? "var(--text-primary)" : "var(--card-border)"}` }}
+                    >
+                        <header className="flex items-center gap-2 px-1.5 pt-1 pb-3">
+                            <span className="w-2 h-2 rounded-full" style={{ background: status.color }} aria-hidden="true" />
+                            <h4 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{status.label}</h4>
+                            <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ background: "var(--bg-hover)", color: "var(--text-tertiary)" }}>{column.length}</span>
+                        </header>
+                        <ul className="flex flex-col gap-2.5 flex-1 min-h-[72px]">
+                            {column.map((task) => {
+                                const movable = canChangeStatus(task);
+                                return (
+                                    <li
+                                        key={task.id}
+                                        draggable={movable}
+                                        onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", task.id); setDragId(task.id); }}
+                                        onDragEnd={() => { setDragId(null); setOverStatus(null); }}
+                                        className={`rounded-lg p-3 flex flex-col gap-2.5 ${movable ? "lg:cursor-grab" : ""}`}
+                                        style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", opacity: dragId === task.id ? 0.45 : 1 }}
+                                    >
+                                        <div className="flex items-start gap-1">
+                                            <div className="flex-1 min-w-0"><TaskTitle task={task} /></div>
+                                            <TaskMenu task={task} />
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                            <PriorityTag value={task.priority} />
+                                            <DueTag task={task} />
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2 pt-2.5" style={{ borderTop: "1px solid var(--border-primary)" }}>
+                                            <div className="min-w-0">{showAssignee ? <PersonChip person={task.assignedTo} /> : null}</div>
+                                            <StatusMenu task={task} editable={movable} align="right" />
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                            {column.length === 0 && (
+                                <li className="rounded-lg px-3 py-5 text-center text-xs" style={{ border: "1px dashed var(--border-secondary)", color: "var(--text-muted)" }}>
+                                    No tasks here
+                                </li>
+                            )}
+                        </ul>
+                        {status.value === "Todo" && (
+                            <button onClick={openCreate} className="mt-2.5 w-full px-2 py-2 text-left text-sm flex items-center gap-2 rounded-lg transition-colors hover:bg-[var(--bg-hover)]" style={{ color: "var(--text-tertiary)" }}>
+                                <Plus className="w-4 h-4" /> Add task
+                            </button>
+                        )}
+                    </section>
+                );
+            })}
+        </div>
+    );
+};
+
 /**
  * Shared list/grid view for My Tasks and Team Tasks.
  * `tasks` is the already-scoped set; filtering by status, assignee and search happens here.
@@ -328,6 +406,14 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
                 title="No tasks yet"
                 text={emptyText}
                 actions={<button onClick={openCreate} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2" style={primaryBtn}><Plus className="w-4 h-4" /> New task</button>}
+            />
+        );
+    } else if (viewMode === "board") {
+        content = (
+            <BoardView
+                tasks={filtered}
+                statuses={filterStatus === "all" ? STATUS_OPTIONS : STATUS_OPTIONS.filter((s) => s.value === filterStatus)}
+                showAssignee={showAssignee}
             />
         );
     } else if (viewMode === "list") {
@@ -439,7 +525,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
             {currentWorkspace && (
                 <div className="rounded-lg p-2.5 sm:p-3 mb-4 flex flex-wrap items-center gap-2" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)" }}>
                     <div className="flex items-center gap-0.5 rounded-md p-0.5" style={{ background: "var(--bg-tertiary)" }} role="group" aria-label="View">
-                        {[{ mode: "list", icon: List, label: "List view" }, { mode: "grid", icon: LayoutGrid, label: "Card view" }].map(({ mode, icon: Icon, label }) => (
+                        {[{ mode: "list", icon: List, label: "List view" }, { mode: "grid", icon: LayoutGrid, label: "Card view" }, { mode: "board", icon: Columns3, label: "Board view" }].map(({ mode, icon: Icon, label }) => (
                             <button
                                 key={mode}
                                 onClick={() => setViewMode(mode)}

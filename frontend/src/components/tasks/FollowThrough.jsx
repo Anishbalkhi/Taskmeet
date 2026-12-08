@@ -10,6 +10,41 @@ export const followThrough = (tasks = []) => {
 export const formatMeetingDate = (value) =>
     new Date(value).toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
+/** Circular progress ring with the percentage in the middle. */
+export const FollowThroughRing = ({ score, size = 72 }) => {
+    const stroke = 7;
+    const radius = (size - stroke) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const percent = score.percent ?? 0;
+    const complete = score.total > 0 && score.done === score.total;
+    return (
+        <div
+            className="relative shrink-0"
+            style={{ width: size, height: size }}
+            role="img"
+            aria-label={score.total ? `Follow-through ${percent}%` : "No tasks linked"}
+        >
+            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }} aria-hidden="true">
+                <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} style={{ stroke: "var(--border-primary)" }} />
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    strokeWidth={stroke}
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={circumference * (1 - percent / 100)}
+                    style={{ stroke: complete ? "var(--tone-green)" : "var(--text-primary)", transition: "stroke-dashoffset 0.5s ease" }}
+                />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold" style={{ color: complete ? "var(--tone-green)" : "var(--text-primary)" }} aria-hidden="true">
+                {score.total ? `${percent}%` : "–"}
+            </span>
+        </div>
+    );
+};
+
 /** Thin progress line with "5 of 8 done" beside it. */
 export const FollowThroughBar = ({ score, className = "" }) => {
     if (!score.total) {

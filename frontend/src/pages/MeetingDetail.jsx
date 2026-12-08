@@ -8,7 +8,7 @@ import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
 import { getMeeting, deleteMeeting } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
-import { followThrough, FollowThroughBar, formatMeetingDate } from "../components/tasks/FollowThrough";
+import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
@@ -52,6 +52,17 @@ const MeetingDetail = () => {
     const ordered = [...meetingTasks].sort((a, b) =>
         (getStatus(a.status).value === "Completed") - (getStatus(b.status).value === "Completed"));
     const score = followThrough(meetingTasks);
+
+    // Who still has open items from this meeting, most first
+    const openByPerson = [...meetingTasks
+        .filter((t) => getStatus(t.status).value !== "Completed")
+        .reduce((map, t) => {
+            const key = t.assignedTo?.id || "none";
+            const entry = map.get(key) || { key, person: t.assignedTo || null, count: 0 };
+            entry.count += 1;
+            return map.set(key, entry);
+        }, new Map())
+        .values()].sort((a, b) => (a.person ? 0 : 1) - (b.person ? 0 : 1) || b.count - a.count);
 
     const canDelete = meeting && (canManage || String(meeting.createdBy?.id || "") === String(user?.id || ""));
 
@@ -120,22 +131,33 @@ const MeetingDetail = () => {
             </div>
 
             <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
-                <div className="flex items-end justify-between gap-4 mb-3">
-                    <div>
+                <div className="flex items-center gap-4">
+                    <FollowThroughRing score={score} />
+                    <div className="min-w-0">
                         <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Follow-through</p>
-                        <p className="text-3xl font-semibold mt-1 leading-none" style={{ color: "var(--text-primary)" }}>
-                            {score.percent === null ? "–" : `${score.percent}%`}
+                        <p className="text-lg font-semibold mt-0.5" style={{ color: "var(--text-primary)" }}>
+                            {score.total === 0 ? "No tasks linked" : `${score.done} of ${score.total} done`}
+                        </p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                            {score.total === 0
+                                ? "No tasks are linked to this meeting"
+                                : score.open === 0
+                                    ? "Everything from this meeting is done"
+                                    : `${score.open} action item${score.open === 1 ? "" : "s"} still open`}
                         </p>
                     </div>
-                    <p className="text-xs text-right" style={{ color: "var(--text-muted)" }}>
-                        {score.total === 0
-                            ? "No tasks are linked to this meeting"
-                            : score.open === 0
-                                ? "Everything from this meeting is done"
-                                : `${score.open} action item${score.open === 1 ? "" : "s"} still open`}
-                    </p>
                 </div>
-                <FollowThroughBar score={score} />
+                {openByPerson.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 pt-4" style={{ borderTop: "1px solid var(--border-primary)" }}>
+                        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>Still open with</span>
+                        {openByPerson.map(({ key, person, count }) => (
+                            <span key={key} className="flex items-center gap-1.5 min-w-0">
+                                <PersonChip person={person} />
+                                <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md" style={{ background: "var(--bg-hover)", color: "var(--text-secondary)" }}>{count}</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>Action items</h2>

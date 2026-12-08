@@ -4,7 +4,7 @@ import { FileText, Sparkles, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import { getMeetings } from "../api/meetingApi";
-import { followThrough, FollowThroughBar, formatMeetingDate } from "../components/tasks/FollowThrough";
+import { followThrough, FollowThroughBar, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
 const primaryBtn = { background: "var(--accent-primary)", color: "var(--text-inverse)" };
@@ -72,18 +72,18 @@ const Meetings = () => {
         content = (
             <>
                 <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
-                    <div className="flex items-end justify-between gap-4 mb-3">
-                        <div>
+                    <div className="flex items-center gap-4">
+                        <FollowThroughRing score={overall} />
+                        <div className="min-w-0">
                             <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Follow-through across {meetings.length} meeting{meetings.length === 1 ? "" : "s"}</p>
-                            <p className="text-3xl font-semibold mt-1 leading-none" style={{ color: "var(--text-primary)" }}>
-                                {overall.percent === null ? "–" : `${overall.percent}%`}
+                            <p className="text-lg font-semibold mt-0.5" style={{ color: "var(--text-primary)" }}>
+                                {overall.total ? `${overall.done} of ${overall.total} action items done` : "No tasks linked yet"}
+                            </p>
+                            <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                                {overall.open} still open
                             </p>
                         </div>
-                        <p className="text-xs text-right" style={{ color: "var(--text-muted)" }}>
-                            {overall.open} action item{overall.open === 1 ? "" : "s"} still open
-                        </p>
                     </div>
-                    <FollowThroughBar score={overall} />
                 </div>
 
                 <ul className="rounded-xl overflow-hidden" style={card}>
