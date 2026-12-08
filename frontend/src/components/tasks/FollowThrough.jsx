@@ -11,6 +11,20 @@ export const formatMeetingDate = (value) =>
     new Date(value).toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 /** Circular progress ring with the percentage in the middle. */
+// How each verdict on a repeating meeting is labelled and coloured
+export const VERDICTS = {
+    keep: { label: "Keep", color: "var(--tone-green)" },
+    fix: { label: "Fix", color: "var(--tone-amber)" },
+    cancel: { label: "Cancel", color: "var(--tone-red)" },
+    pending: { label: "Too early", color: "var(--text-muted)" },
+};
+
+/** Rubber-stamp style label for a repeating meeting's verdict. */
+export const VerdictStamp = ({ verdict }) => {
+    const meta = VERDICTS[verdict] || VERDICTS.pending;
+    return <span className="retro-stamp" style={{ color: meta.color }}>{meta.label}</span>;
+};
+
 export const FollowThroughRing = ({ score, size = 72 }) => {
     const stroke = 7;
     const radius = (size - stroke) / 2;

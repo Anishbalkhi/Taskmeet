@@ -3,11 +3,39 @@ import { Link } from "react-router-dom";
 import { FileText, Sparkles, ChevronRight } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
-import { getMeetings } from "../api/meetingApi";
-import { followThrough, FollowThroughBar, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
+import usePermission from "../hooks/usePermission";
+import { getMeetings, getMeetingSeries } from "../api/meetingApi";
+import { followThrough, FollowThroughBar, FollowThroughRing, VerdictStamp, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
 const primaryBtn = { background: "var(--accent-primary)", color: "var(--text-inverse)" };
+
+/** One repeating meeting: verdict stamp, the reason, and each meeting in the series when opened. */
+const SeriesCard = ({ series }) => (
+    <details className="group rounded-xl" style={card}>
+        <summary className="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>{series.name}</p>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-tertiary)" }}>{series.reason}</p>
+            </div>
+            <VerdictStamp verdict={series.verdict} />
+            <ChevronRight className="w-4 h-4 mt-1 shrink-0 transition-transform group-open:rotate-90" style={{ color: "var(--text-muted)" }} />
+        </summary>
+        <ul style={{ borderTop: "1px solid var(--border-primary)" }}>
+            {[...series.meetings].reverse().map((meeting, index) => (
+                <li key={meeting.id} style={{ borderTop: index ? "1px solid var(--border-primary)" : "none" }}>
+                    <Link to={`/dashboard/meetings/${meeting.id}`} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1.5 px-4 sm:px-5 py-3 hover:bg-[var(--bg-hover)] transition-colors">
+                        <span className="flex-1 min-w-[10rem] text-xs" style={{ color: "var(--text-secondary)" }}>
+                            <span className="font-semibold">{meeting.title}</span>
+                            <span style={{ color: "var(--text-muted)" }}> · {formatMeetingDate(meeting.created_at)}{index === 0 ? " · latest, not scored yet" : ""}</span>
+                        </span>
+                        <FollowThroughBar score={{ total: meeting.total, done: meeting.done, open: meeting.total - meeting.done, percent: meeting.total ? Math.round((meeting.done / meeting.total) * 100) : 0 }} className="w-full sm:w-56 shrink-0" />
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    </details>
+);
 
 /** Every meeting whose notes became tasks, with how many of those tasks are done. */
 const Meetings = () => {
@@ -16,6 +44,9 @@ const Meetings = () => {
     const [meetings, setMeetings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [seriesList, setSeriesList] = useState([]);
+    // Verdicts are for owners, admins and managers
+    const canSeeVerdicts = usePermission("deleteAnyTask");
 
     // Tasks grouped by the meeting they came from
     const tasksByMeeting = useMemo(() => {
@@ -41,6 +72,19 @@ const Meetings = () => {
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
     }, [currentWorkspace?.id, meetingIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Verdicts depend on which tasks are done, so reload them when that changes
+    const doneKey = (tasks || []).filter((t) => t.meeting?.id && t.status === "Completed").length;
+    const seriesKey = meetings.map((m) => `${m.id}:${m.series || ""}`).join(",");
+
+    useEffect(() => {
+        if (!currentWorkspace || !canSeeVerdicts || !meetings.some((m) => m.series)) { setSeriesList([]); return; }
+        let cancelled = false;
+        getMeetingSeries(currentWorkspace.id)
+            .then((res) => !cancelled && setSeriesList(res.data.data || []))
+            .catch(() => !cancelled && setSeriesList([]));
+        return () => { cancelled = true; };
+    }, [currentWorkspace?.id, canSeeVerdicts, seriesKey, doneKey, meetingIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const overall = followThrough(meetings.flatMap((m) => tasksByMeeting.get(m.id) || []));
 
@@ -86,6 +130,19 @@ const Meetings = () => {
                     </div>
                 </div>
 
+                {seriesList.length > 0 && (
+                    <section className="mb-6" aria-labelledby="series-heading">
+                        <h4 id="series-heading" className="text-sm font-semibold" style={{ color: "var(--text-secondary)" }}>Repeating meetings</h4>
+                        <p className="text-xs mt-0.5 mb-3" style={{ color: "var(--text-muted)" }}>
+                            Keep, fix or cancel, based on how much of each meeting's work gets finished. Only owners, admins and managers see this.
+                        </p>
+                        <div className="space-y-3">
+                            {seriesList.map((series) => <SeriesCard key={series.name} series={series} />)}
+                        </div>
+                    </section>
+                )}
+
+                {seriesList.length > 0 && <h4 className="text-sm font-semibold mb-3" style={{ color: "var(--text-secondary)" }}>All meetings</h4>}
                 <ul className="rounded-xl overflow-hidden" style={card}>
                     {meetings.map((meeting, index) => {
                         const score = followThrough(tasksByMeeting.get(meeting.id) || []);
@@ -95,7 +152,7 @@ const Meetings = () => {
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{meeting.title}</p>
                                         <p className="text-xs mt-0.5 truncate" style={{ color: "var(--text-tertiary)" }}>
-                                            {formatMeetingDate(meeting.created_at)}{meeting.createdBy ? ` · added by ${meeting.createdBy.name}` : ""}
+                                            {formatMeetingDate(meeting.created_at)}{meeting.series ? ` · ${meeting.series}` : ""}{meeting.createdBy ? ` · added by ${meeting.createdBy.name}` : ""}
                                         </p>
                                         <FollowThroughBar score={score} className="mt-2.5 sm:hidden" />
                                     </div>

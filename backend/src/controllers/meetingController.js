@@ -50,6 +50,7 @@ const findRequester = (workspace, userId) =>
 const formatMeeting = (meeting, withNotes = false) => ({
   id: meeting._id.toString(),
   title: meeting.title,
+  series: meeting.series || '',
   createdBy: meeting.createdBy?._id
     ? { id: meeting.createdBy._id.toString(), name: meeting.createdBy.name, email: meeting.createdBy.email }
     : null,
@@ -70,7 +71,13 @@ export const createMeeting = asyncHandler(async (req, res, next) => {
   const notes = typeof req.body.notes === 'string' ? req.body.notes : '';
   if (notes.length > MAX_NOTES_LENGTH) return next(new ErrorResponse('Notes are too long', 400));
 
-  const meeting = await Meeting.create({ title, notes, workspace: workspace._id, createdBy: req.user._id });
+  if (req.body.series !== undefined && typeof req.body.series !== 'string') {
+    return next(new ErrorResponse('Repeating meeting name must be text', 400));
+  }
+  const series = (req.body.series || '').trim().replace(/\s+/g, ' ');
+  if (series.length > 120) return next(new ErrorResponse('Repeating meeting name is too long (120 characters at most)', 400));
+
+  const meeting = await Meeting.create({ title, notes, series, workspace: workspace._id, createdBy: req.user._id });
   await meeting.populate('createdBy', 'name email');
   res.status(201).json({ success: true, data: formatMeeting(meeting) });
 });
@@ -127,4 +134,108 @@ export const deleteMeeting = asyncHandler(async (req, res, next) => {
   await Task.updateMany({ meeting: meeting._id }, { meeting: null });
   await meeting.deleteOne();
   res.json({ success: true, message: 'Meeting deleted. Its tasks were kept.' });
+});
+
+/* ---------- repeating meetings and their verdict ---------- */
+
+const MIN_MEETINGS = 3;     // a series needs this many meetings before it gets a verdict
+const KEEP_AT = 70;         // % of action items finished
+const CANCEL_BELOW = 30;
+const CARRIED_LIMIT = 3;    // this many items open across 2+ later meetings means "fix"
+
+const cleanSeries = (value) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// Works out keep / fix / cancel for one series. `meetings` is oldest first, each with total and done.
+// The newest meeting is left out of the score because its tasks have not had time to get done.
+export const judgeSeries = (meetings) => {
+  const count = meetings.length;
+  const scored = meetings.slice(0, -1);
+  const total = scored.reduce((sum, m) => sum + m.total, 0);
+  const done = scored.reduce((sum, m) => sum + m.done, 0);
+  const percent = total ? Math.round((done / total) * 100) : null;
+  // Open items from meetings that have had at least two meetings after them
+  const carried = meetings.slice(0, -2).reduce((sum, m) => sum + (m.total - m.done), 0);
+  const base = { count, total, done, percent, carried };
+
+  if (count < MIN_MEETINGS) {
+    const missing = MIN_MEETINGS - count;
+    return { ...base, verdict: 'pending', reason: `${plural(count, 'meeting')} so far. ${missing === 1 ? 'One more is' : `${missing} more are`} needed before this can be scored.` };
+  }
+
+  const summary = `${plural(count, 'meeting')}. Not counting the latest: ${plural(total, 'action item')}, ${done} finished.`;
+  const carriedNote = carried > 0 ? ` ${plural(carried, 'item')} ${carried === 1 ? 'has' : 'have'} stayed open for 2 or more meetings.` : '';
+
+  if (meetings.slice(-3).every((m) => m.total === 0)) {
+    return { ...base, verdict: 'cancel', reason: 'The last 3 meetings produced no action items.' };
+  }
+  if (total === 0) {
+    return { ...base, verdict: 'cancel', reason: `${plural(count, 'meeting')}, and none before the latest produced an action item.` };
+  }
+  if (percent < CANCEL_BELOW) return { ...base, verdict: 'cancel', reason: summary + carriedNote };
+  if (percent >= KEEP_AT && carried < CARRIED_LIMIT) return { ...base, verdict: 'keep', reason: summary + carriedNote };
+  return { ...base, verdict: 'fix', reason: summary + carriedNote };
+};
+
+// One entry per repeating meeting, with its verdict. Managers and up only: a "cancel" label
+// on someone's meeting is not something to show the whole team by default.
+export const getMeetingSeries = asyncHandler(async (req, res, next) => {
+  const workspace = await Workspace.findById(req.params.id);
+  if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
+  const requester = findRequester(workspace, req.user._id);
+  if (!requester) return next(new ErrorResponse('Not a member of this workspace', 403));
+  if (!MANAGER_ROLES.includes(requester.role)) {
+    return next(new ErrorResponse('Only owners, admins and managers can see meeting verdicts', 403));
+  }
+
+  const meetings = await Meeting.find({ workspace: workspace._id, series: { $nin: ['', null] } })
+    .select('title series created_at')
+    .sort({ created_at: 1 });
+  const tasks = await Task.find({ meeting: { $in: meetings.map(m => m._id) } }).select('meeting status');
+
+  const counts = new Map();
+  tasks.forEach((task) => {
+    const key = String(task.meeting);
+    const entry = counts.get(key) || { total: 0, done: 0 };
+    entry.total += 1;
+    if (task.status === 'Completed') entry.done += 1;
+    counts.set(key, entry);
+  });
+
+  // "Weekly Sync" and "weekly sync" are the same series
+  const groups = new Map();
+  meetings.forEach((meeting) => {
+    const key = meeting.series.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { name: meeting.series, meetings: [] });
+    const { total = 0, done = 0 } = counts.get(String(meeting._id)) || {};
+    groups.get(key).meetings.push({ id: meeting._id.toString(), title: meeting.title, created_at: meeting.created_at, total, done });
+  });
+
+  const order = { cancel: 0, fix: 1, keep: 2, pending: 3 };
+  const data = [...groups.values()]
+    .map((group) => ({ name: group.name, ...judgeSeries(group.meetings), meetings: group.meetings }))
+    .sort((a, b) => order[a.verdict] - order[b.verdict] || a.name.localeCompare(b.name));
+
+  res.json({ success: true, data });
+});
+
+// Puts a meeting into a repeating series, or takes it out when the name is empty
+export const updateMeetingSeries = asyncHandler(async (req, res, next) => {
+  const { meeting, requester } = await loadMeeting(req, next);
+  if (!meeting) return;
+
+  const isCreator = String(meeting.createdBy?._id) === String(req.user._id);
+  if (!isCreator && !MANAGER_ROLES.includes(requester.role)) {
+    return next(new ErrorResponse('Only the person who added this meeting, admins and managers can change it', 403));
+  }
+  if (req.body.series !== undefined && typeof req.body.series !== 'string') {
+    return next(new ErrorResponse('Repeating meeting name must be text', 400));
+  }
+  const series = cleanSeries(req.body.series);
+  if (series.length > 120) return next(new ErrorResponse('Repeating meeting name is too long (120 characters at most)', 400));
+
+  meeting.series = series;
+  await meeting.save();
+  res.json({ success: true, data: formatMeeting(meeting, true) });
 });

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Trash2, Repeat } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
-import { getMeeting, deleteMeeting } from "../api/meetingApi";
+import { getMeeting, getMeetings, deleteMeeting, updateMeetingSeries } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -27,6 +27,10 @@ const MeetingDetail = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [deleting, setDeleting] = useState(false);
+    const [allMeetings, setAllMeetings] = useState([]);
+    const [editingSeries, setEditingSeries] = useState(false);
+    const [seriesDraft, setSeriesDraft] = useState("");
+    const [savingSeries, setSavingSeries] = useState(false);
 
     useEffect(() => {
         if (workspaceLoading) return;
@@ -46,6 +50,36 @@ const MeetingDetail = () => {
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
     }, [currentWorkspace?.id, meetingId, workspaceLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // The other meetings, to know how many later ones this meeting's open items have survived
+    useEffect(() => {
+        if (!currentWorkspace) return undefined;
+        let cancelled = false;
+        getMeetings(currentWorkspace.id)
+            .then((res) => !cancelled && setAllMeetings(res.data.data || []))
+            .catch(() => { /* the carry-over note is optional */ });
+        return () => { cancelled = true; };
+    }, [currentWorkspace?.id, meetingId, meeting?.series]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const seriesKey = (meeting?.series || "").toLowerCase();
+    const laterMeetings = seriesKey
+        ? allMeetings.filter((m) => m.id !== meetingId && (m.series || "").toLowerCase() === seriesKey && new Date(m.created_at) > new Date(meeting.created_at)).length
+        : 0;
+    const seriesNames = [...new Map(allMeetings.filter((m) => m.series).map((m) => [m.series.toLowerCase(), m.series])).values()];
+
+    const saveSeries = async () => {
+        setSavingSeries(true);
+        try {
+            const res = await updateMeetingSeries(currentWorkspace.id, meetingId, seriesDraft.trim());
+            setMeeting(res.data.data);
+            setEditingSeries(false);
+            toast(res.data.data.series ? `Added to "${res.data.data.series}".` : "Removed from the repeating meeting.");
+        } catch (err) {
+            toast(err.response?.data?.message || "Could not save the repeating meeting.", "error");
+        } finally {
+            setSavingSeries(false);
+        }
+    };
 
     const meetingTasks = (tasks || []).filter((t) => t.meeting?.id === meetingId);
     // Open work first, finished work at the bottom
@@ -122,6 +156,38 @@ const MeetingDetail = () => {
                     <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-tertiary)" }}>
                         {formatMeetingDate(meeting.created_at)}{meeting.createdBy ? ` · added by ${meeting.createdBy.name}` : ""}
                     </p>
+                    {editingSeries ? (
+                        <form className="flex flex-wrap items-center gap-2 mt-2" onSubmit={(e) => { e.preventDefault(); saveSeries(); }}>
+                            <label htmlFor="series-name" className="sr-only">Repeating meeting name</label>
+                            <input
+                                id="series-name"
+                                type="text"
+                                list="series-names"
+                                value={seriesDraft}
+                                onChange={(e) => setSeriesDraft(e.target.value)}
+                                maxLength={120}
+                                autoFocus
+                                placeholder='For example "Weekly sync"'
+                                className="flex-1 min-w-[12rem] max-w-xs px-3 py-1.5 text-sm rounded-lg focus:outline-none"
+                                style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text-primary)" }}
+                            />
+                            <datalist id="series-names">{seriesNames.map((name) => <option key={name} value={name} />)}</datalist>
+                            <button type="submit" disabled={savingSeries} className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                                {savingSeries ? "Saving…" : "Save"}
+                            </button>
+                            <button type="button" onClick={() => setEditingSeries(false)} disabled={savingSeries} className="px-2 py-1.5 text-xs" style={{ color: "var(--text-tertiary)" }}>Cancel</button>
+                        </form>
+                    ) : (meeting.series || canDelete) && (
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mt-1.5" style={{ color: "var(--text-tertiary)" }}>
+                            <Repeat className="w-3.5 h-3.5 shrink-0" />
+                            {meeting.series ? <span>Part of <span className="font-semibold" style={{ color: "var(--text-secondary)" }}>{meeting.series}</span></span> : <span>One-off meeting</span>}
+                            {canDelete && (
+                                <button type="button" onClick={() => { setSeriesDraft(meeting.series || ""); setEditingSeries(true); }} className="no-touch-min underline underline-offset-2" style={{ color: "var(--text-secondary)" }}>
+                                    {meeting.series ? "Change" : "Add to a repeating meeting"}
+                                </button>
+                            )}
+                        </p>
+                    )}
                 </div>
                 {canDelete && (
                     <button onClick={handleDelete} disabled={deleting} aria-label="Delete meeting" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
@@ -145,6 +211,11 @@ const MeetingDetail = () => {
                                     ? "Everything from this meeting is done"
                                     : `${score.open} action item${score.open === 1 ? "" : "s"} still open`}
                         </p>
+                        {laterMeetings > 0 && score.open > 0 && (
+                            <p className="text-xs font-semibold mt-1" style={{ color: "var(--tone-amber)" }}>
+                                Still open after {laterMeetings} later "{meeting.series}" meeting{laterMeetings === 1 ? "" : "s"}
+                            </p>
+                        )}
                     </div>
                 </div>
                 {openByPerson.length > 0 && (
@@ -169,7 +240,14 @@ const MeetingDetail = () => {
                 <ul className="rounded-xl mb-4" style={card}>
                     {ordered.map((task, index) => (
                         <li key={task.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3" style={{ borderTop: index ? "1px solid var(--border-primary)" : "none" }}>
-                            <div className="flex-1 min-w-[180px]"><TaskTitle task={task} showMeeting={false} /></div>
+                            <div className="flex-1 min-w-[180px]">
+                                <TaskTitle task={task} showMeeting={false} />
+                                {laterMeetings > 0 && getStatus(task.status).value !== "Completed" && (
+                                    <span className="inline-block text-[11px] font-semibold mt-1 px-1.5 py-0.5 rounded" style={{ color: "var(--tone-amber)", border: "1px solid var(--tone-amber)" }}>
+                                        Carried over {laterMeetings} meeting{laterMeetings === 1 ? "" : "s"}
+                                    </span>
+                                )}
+                            </div>
                             <div className="w-32 min-w-0"><PersonChip person={task.assignedTo} /></div>
                             <div className="w-24"><DueTag task={task} /></div>
                             <div className="w-28"><StatusMenu task={task} editable={canChangeStatus(task)} /></div>

@@ -54,6 +54,9 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     const [meetingTitle, setMeetingTitle] = useState("");
     const [meetingId, setMeetingId] = useState(null); // set once the meeting is saved, reused on retry
     const [lastMeeting, setLastMeeting] = useState(null);
+    const [pastMeetings, setPastMeetings] = useState([]);
+    const [series, setSeries] = useState("");
+    const [seriesTouched, setSeriesTouched] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -64,6 +67,8 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         setBusy(false);
         setMeetingTitle(defaultMeetingTitle());
         setMeetingId(null);
+        setSeries("");
+        setSeriesTouched(false);
     }, [isOpen]);
 
     // The previous meeting, to remind people what is still open from it
@@ -72,7 +77,12 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         let cancelled = false;
         setLastMeeting(null);
         getMeetings(currentWorkspace.id)
-            .then((res) => !cancelled && setLastMeeting((res.data.data || [])[0] || null))
+            .then((res) => {
+                if (cancelled) return;
+                const list = res.data.data || [];
+                setLastMeeting(list[0] || null);
+                setPastMeetings(list);
+            })
             .catch(() => { /* the reminder is optional */ });
         return () => { cancelled = true; };
     }, [isOpen, currentWorkspace]);
@@ -97,6 +107,15 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     }, [isOpen, busy, onClose]);
 
     if (!isOpen) return null;
+
+    // Repeating meetings: offer the names already in use, and suggest one when the meeting name matches an earlier meeting
+    const seriesNames = [...new Map(pastMeetings.filter((m) => m.series).map((m) => [m.series.toLowerCase(), m.series])).values()];
+    const titleKey = meetingTitle.trim().toLowerCase();
+    const earlier = titleKey
+        ? pastMeetings.find((m) => m.title.trim().toLowerCase() === titleKey || (m.series || "").toLowerCase() === titleKey)
+        : null;
+    const suggestedSeries = earlier ? (earlier.series || earlier.title) : "";
+    const seriesValue = seriesTouched ? series : suggestedSeries;
 
     const findTasks = async () => {
         if (!notes.trim()) { setError("Paste your meeting notes first."); return; }
@@ -135,7 +154,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         let savedMeetingId = meetingId;
         if (!savedMeetingId) {
             try {
-                const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes);
+                const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes, seriesValue.trim());
                 savedMeetingId = res.data.data.id;
                 setMeetingId(savedMeetingId);
             } catch (err) {
@@ -256,9 +275,32 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                                 disabled={busy || !!meetingId}
                                 onChange={(e) => setMeetingTitle(e.target.value)}
                                 maxLength={120}
-                                className="w-full px-3 py-2 text-sm rounded-lg focus:outline-none mb-4"
+                                className="w-full px-3 py-2 text-sm rounded-lg focus:outline-none mb-3"
                                 style={inputStyle}
                             />
+                            <label htmlFor="meeting-series" className="block text-sm font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+                                Repeating meeting <span className="font-normal" style={{ color: "var(--text-muted)" }}>(optional)</span>
+                            </label>
+                            <input
+                                id="meeting-series"
+                                type="text"
+                                list="meeting-series-names"
+                                value={seriesValue}
+                                disabled={busy || !!meetingId}
+                                onChange={(e) => { setSeries(e.target.value); setSeriesTouched(true); }}
+                                maxLength={120}
+                                placeholder='For example "Weekly sync"'
+                                className="w-full px-3 py-2 text-sm rounded-lg focus:outline-none"
+                                style={inputStyle}
+                            />
+                            <datalist id="meeting-series-names">
+                                {seriesNames.map((name) => <option key={name} value={name} />)}
+                            </datalist>
+                            <p className="text-xs mt-1.5 mb-4" style={{ color: "var(--text-muted)" }}>
+                                {!seriesTouched && suggestedSeries
+                                    ? "Suggested because an earlier meeting has this name. Clear it if this is a one-off."
+                                    : "Meetings that share a name here are scored together, to show whether the meeting is worth keeping."}
+                            </p>
                             <ul className="space-y-3">
                                 {rows.map((row) => (
                                     <li key={row.key} className="rounded-lg p-3" style={{ border: "1px solid var(--border-primary)", opacity: row.selected ? 1 : 0.55 }}>

@@ -9,6 +9,8 @@ const meetingSchema = new mongoose.Schema({
     maxlength: 120
   },
   notes: { type: String, default: '' },
+  // Name of the repeating meeting this one belongs to (for example "Weekly sync"). Empty for a one-off.
+  series: { type: String, trim: true, maxlength: 120, default: '' },
   workspace: { type: mongoose.Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
 }, {

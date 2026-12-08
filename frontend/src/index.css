@@ -9,6 +9,7 @@
 /* Font Variables */
 :root {
     --font-heading: 'Poppins', system-ui, -apple-system, sans-serif;
+    --font-display: 'Archivo Black', 'Poppins', system-ui, sans-serif;
     --font-body: 'Inter', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
 }
@@ -2173,9 +2174,13 @@ img, video, iframe, canvas, svg {
     --border-secondary: var(--text-primary);
 }
 
-.retro h1,
-.retro h2 {
-    font-weight: 800;
+/* Big headings use the chunky poster font. It has one weight, so bold is switched off to stop the browser faking it. */
+h1,
+h2,
+.font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.015em;
 }
 
 .retro-dots {
@@ -2303,4 +2308,27 @@ a[style*="background: var(--accent-primary)"][class*="px-"]:active,
 button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
     transform: translate(3px, 3px);
     box-shadow: 0 0 0 var(--text-primary);
+}
+
+/* Rubber-stamp label, used for the verdict on a repeating meeting */
+.retro-stamp {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 0.2rem 0.6rem;
+    border: 2px solid currentColor;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: rotate(-3deg);
+}
+
+/* Pop-up titles are small labels, so they keep the regular heading font */
+[role="dialog"] h2 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.02em;
 }

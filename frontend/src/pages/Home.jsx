@@ -137,7 +137,7 @@ const fanCards = [
     body: (
       <>
         <p className="text-[10px] uppercase mb-2" style={{ ...mono, letterSpacing: "0.08em", opacity: 0.7 }}>Follow-through</p>
-        <p className="text-5xl font-semibold leading-none" style={{ letterSpacing: "-0.04em", fontFamily: "var(--font-heading)" }}>67%</p>
+        <p className="font-display text-5xl leading-none" style={{ letterSpacing: "-0.03em" }}>67%</p>
         <div className="h-1.5 rounded-full overflow-hidden mt-4" style={{ background: "rgba(255,253,247,0.28)" }}>
           <div className="h-full rounded-full" style={{ width: "67%", background: ON }} />
         </div>
@@ -252,6 +252,7 @@ const faqs = [
   { q: "What kind of notes work?", a: "Bullets or plain lines, up to 20,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
   { q: "Are tasks created without asking me?", a: "No. You always see the list first. Rename a task, change its owner, date or priority, untick what you don't need, and only then create them." },
   { q: "What is the follow-through score?", a: "The share of a meeting's action items that are finished. Each meeting has its own page showing the score, the open items and who they are with." },
+  { q: "How does it decide a meeting should be cancelled?", a: "Give repeating meetings the same name and MeetTask scores them together. Once there are three, it looks at how many action items got finished: most of them means keep, under a third or no action items at all means cancel, and anything in between means fix. Only owners, admins and managers see the verdict." },
   { q: "Who can see my team's tasks?", a: "Only the people you invite to the workspace. Each workspace is separate, with owner, admin, manager and member roles." },
   { q: "Is it free?", a: "Yes. Everything available today is free. A paid plan with extra features is planned for later." },
 ];
@@ -409,6 +410,16 @@ const Home = () => {
               <p className="text-sm leading-relaxed" style={{ color: "var(--text-tertiary)" }}>{tile.text}</p>
             </Reveal>
           ))}
+          <Reveal className="retro-card sm:col-span-2 lg:col-span-4 rounded-xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center gap-5 md:gap-8" style={{ background: "var(--retro-pink)", color: INK }}>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs uppercase mb-2" style={{ ...mono, letterSpacing: "0.1em", opacity: 0.7 }}>For repeating meetings</p>
+              <h3 className="text-xl sm:text-2xl font-semibold" style={{ letterSpacing: "-0.02em" }}>A verdict on every repeating meeting.</h3>
+              <p className="text-sm mt-2 max-w-xl" style={{ opacity: 0.8 }}>After a few rounds, MeetTask labels each repeating meeting keep, fix or cancel, based on how much of its work actually gets finished.</p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0" aria-hidden="true">
+              {["Keep", "Fix", "Cancel"].map((word) => <span key={word} className="retro-stamp" style={{ color: INK }}>{word}</span>)}
+            </div>
+          </Reveal>
         </div>
       </section>
 
@@ -416,7 +427,7 @@ const Home = () => {
       <section style={{ borderTop: line }}>
         <Reveal className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
           <p className="text-xs uppercase mb-6" style={{ ...mono, color: "var(--text-tertiary)", letterSpacing: "0.14em" }}>After the meeting</p>
-          <p className="font-extrabold" style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(2.5rem, 10vw, 8rem)", lineHeight: 0.98, letterSpacing: "-0.045em" }}>
+          <p className="font-display" style={{ fontSize: "clamp(2.25rem, 9vw, 7.25rem)", lineHeight: 1.02, letterSpacing: "-0.03em" }}>
             Meetings end.<br />
             The work <span className="retro-mark inline-block px-[0.12em] rounded-[0.08em]" style={{ background: "var(--retro-red)", color: INK }}>shouldn't.</span>
           </p>
