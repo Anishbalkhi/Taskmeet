@@ -13,6 +13,9 @@ import RoleBadge from "../components/common/RoleBadge";
 
 
 /* ── Main component ─────────────────────────────────────────── */
+const MAX_INVITES = 20;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const WorkspaceSettings = () => {
     const { currentWorkspace, updateWorkspaceObj, refreshTasks, fetchWorkspaces } = useWorkspace();
     const navigate = useNavigate();
@@ -31,6 +34,7 @@ const WorkspaceSettings = () => {
     const [inviteEmail, setInviteEmail] = useState("");
     const [inviteRole, setInviteRole] = useState("member");
     const [inviteLoading, setInviteLoading] = useState(false);
+    const [inviteResults, setInviteResults] = useState([]);   // one line per email from the last send
     const [removingId, setRemovingId] = useState(null);
     const [deletingWorkspace, setDeletingWorkspace] = useState(false);
 
@@ -79,22 +83,39 @@ const WorkspaceSettings = () => {
         }
     };
 
+    // The box takes one email or several, split by commas, spaces or new lines
+    const inviteEmails = [...new Set(inviteEmail.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+
     const handleInvite = async (e) => {
         e.preventDefault();
-        if (!inviteEmail.trim()) return;
-        try {
-            setInviteLoading(true);
-            const res = await inviteMember(currentWorkspace.id, inviteEmail.trim(), inviteRole);
-            showToast("success", res.data.message || "Invitation sent successfully!");
-            setInviteEmail("");
-            setInviteRole("member");
-            // Re-fetch members list to stay in sync
-            await fetchMembers();
-        } catch (err) {
-            showToast("error", err.response?.data?.message || "Failed to invite member");
-        } finally {
-            setInviteLoading(false);
+        if (!inviteEmails.length) return;
+        if (inviteEmails.length > MAX_INVITES) return showToast("error", `Invite up to ${MAX_INVITES} people at a time`);
+        const badOnes = inviteEmails.filter(x => !EMAIL_SHAPE.test(x));
+        if (badOnes.length) return showToast("error", `Not an email address: ${badOnes.join(", ")}`);
+
+        setInviteLoading(true);
+        setInviteResults([]);
+        const results = [];
+        // One at a time, so each person gets their own clear answer
+        for (const email of inviteEmails) {
+            try {
+                await inviteMember(currentWorkspace.id, email, inviteRole);
+                results.push({ email, ok: true, message: "Invited" });
+            } catch (err) {
+                results.push({ email, ok: false, message: err.response?.data?.message || "Could not invite" });
+            }
+            setInviteResults([...results]);
         }
+        const sent = results.filter(r => r.ok).length;
+        const failed = results.filter(r => !r.ok);
+        if (sent && !failed.length) showToast("success", sent === 1 ? "Invitation sent. They will see it in their notifications." : `${sent} invitations sent`);
+        else if (sent) showToast("info", `${sent} sent, ${failed.length} not sent. See the list below.`);
+        else showToast("error", failed.length === 1 ? failed[0].message : "No invitations were sent. See the list below.");
+        // Keep only the ones that failed in the box, ready to correct
+        setInviteEmail(failed.map(r => r.email).join("\n"));
+        if (sent) setInviteRole("member");
+        await fetchMembers();
+        setInviteLoading(false);
     };
 
     const handleRemoveMember = async (memberId, memberName) => {
@@ -322,22 +343,26 @@ const WorkspaceSettings = () => {
                                     </div>
                                     <div>
                                         <h2 className="text-lg font-semibold text-gray-900">Invite by Email</h2>
-                                        <p className="text-sm text-gray-500">Add a registered MeetTask user to this workspace</p>
+                                        <p className="text-sm text-gray-500">Add one person or several at once. Each needs a MeetTask account.</p>
                                     </div>
                                 </div>
 
                                 <form onSubmit={handleInvite} className="space-y-4">
                                     <div>
-                                        <label htmlFor="invite-email" className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
-                                        <input
+                                        <label htmlFor="invite-email" className="block text-sm font-medium text-gray-700 mb-1.5">Email addresses</label>
+                                        <textarea
                                             id="invite-email"
-                                            type="email"
                                             required
+                                            rows={3}
                                             value={inviteEmail}
                                             onChange={e => setInviteEmail(e.target.value)}
-                                            placeholder="colleague@company.com"
-                                            className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all"
+                                            placeholder={"colleague@company.com, another@company.com"}
+                                            aria-describedby="invite-email-help"
+                                            className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all resize-y"
                                         />
+                                        <p id="invite-email-help" className="text-xs text-gray-500 mt-1.5">
+                                            Separate several emails with commas, spaces or new lines. Up to {MAX_INVITES} at a time; everyone gets the role below.
+                                        </p>
                                     </div>
 
                                     <div>
@@ -369,12 +394,28 @@ const WorkspaceSettings = () => {
                                             className="flex items-center gap-2 px-6 py-2.5 bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             {inviteLoading ? (
-                                                <><Loader2 className="w-4 h-4 animate-spin" />Inviting...</>
+                                                <><Loader2 className="w-4 h-4 animate-spin" />{inviteEmails.length > 1 ? `Inviting ${Math.min(inviteResults.length + 1, inviteEmails.length)} of ${inviteEmails.length}...` : "Inviting..."}</>
                                             ) : (
-                                                <><UserPlus className="w-4 h-4" />Send Invite</>
+                                                <><UserPlus className="w-4 h-4" />{inviteEmails.length > 1 ? `Send ${inviteEmails.length} invites` : "Send Invite"}</>
                                             )}
                                         </button>
                                     </div>
+
+                                    {inviteResults.length > 0 && (
+                                        <ul className="pt-2 space-y-1.5" aria-live="polite" aria-label="Invite results">
+                                            {inviteResults.map(r => (
+                                                <li key={r.email} className="flex items-start gap-2 text-sm">
+                                                    {r.ok
+                                                        ? <Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--tone-green, #16a34a)" }} />
+                                                        : <X className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--tone-red, #dc2626)" }} />}
+                                                    <span className="min-w-0 break-words">
+                                                        <span className="font-medium text-gray-900">{r.email}</span>
+                                                        <span className="text-gray-500"> · {r.message}</span>
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
                                 </form>
                             </div>
 
