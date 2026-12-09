@@ -9,9 +9,25 @@
 /* Font Variables */
 :root {
     --font-heading: 'Poppins', system-ui, -apple-system, sans-serif;
-    --font-display: 'Archivo Black', 'Poppins', system-ui, sans-serif;
+    --font-display: 'Poppins', system-ui, -apple-system, sans-serif;
     --font-body: 'Inter', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+
+    /* Softer corners everywhere: these are the sizes behind Tailwind's rounded-* classes */
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+
+    /* Pastel card colours. They always carry dark ink, so they are the same in both themes. */
+    --pastel-lavender: #d6ccff;
+    --pastel-sky: #c9e6f7;
+    --pastel-mint: #c6f0d0;
+    --pastel-peach: #ffdcb8;
+    --pastel-pink: #ffcfe4;
+    --pastel-yellow: #fff1a1;
+    --pastel-lime: #e2f58a;
+    --pastel-ink: #14151c;
 }
 
 /* ==========================================
@@ -20,56 +36,60 @@
 
 :root,
 [data-theme="dark"] {
-    /* Paper and ink: deep navy paper, cream ink */
-    --bg-primary: #14151f;
-    --bg-secondary: #191a27;
-    --bg-tertiary: #1f2130;
-    --bg-elevated: #1d1f2e;
-    --bg-hover: #272a3d;
-    --bg-active: #313450;
+    /* Near-black panels */
+    --bg-primary: #0e0f13;
+    --bg-secondary: #15161c;
+    --bg-tertiary: #1c1d25;
+    --bg-elevated: #1a1b22;
+    --bg-hover: #23252f;
+    --bg-active: #2c2e3a;
 
     /* Text Colors */
-    --text-primary: #f3efe4;
-    --text-secondary: #d6d2c8;
-    --text-tertiary: #a5a3ab;
-    --text-muted: #7d7c88;
-    --text-inverse: #14141f;
+    --text-primary: #f4f4f7;
+    --text-secondary: #cfd0da;
+    --text-tertiary: #9a9cab;
+    --text-muted: #737585;
+    --text-inverse: #14151c;
 
     /* Label colours for status, priority, due dates and roles */
     --tone-gray: #9ca3af;
-    --tone-blue: #8fa2ff;
-    --tone-red: #ff7a66;
-    --tone-green: #4ade80;
+    --tone-blue: #8fb4ff;
+    --tone-red: #ff8a7a;
+    --tone-green: #5fdc8c;
     --tone-amber: #fbbf24;
     --tone-indigo: #b9b0ff;
 
     /* Border Colors */
-    --border-primary: #34364a;
-    --border-secondary: #4a4d66;
-    --border-hover: #8b8ca0;
+    --border-primary: #262833;
+    --border-secondary: #353846;
+    --border-hover: #6b6e80;
 
-    /* Accent Colors: cobalt, with tomato and pink as extras */
-    --accent-primary: #f3efe4;
-    --accent-secondary: #4f6bff;
-    --accent-on: #fffdf7;
+    /* Accent Colors: lavender, with coral and pink as extras */
+    --accent-primary: #f4f4f7;
+    --accent-secondary: #a898ff;
+    --accent-on: #14151c;
     --accent-hover: #ffffff;
-    --retro-red: #ff5a3d;
-    --retro-pink: #f7b6c8;
+    --retro-red: #ff9a86;
+    --retro-pink: #ffcfe4;
+    --btn-bg: #cbbdff;
+    --btn-fg: #14151c;
 
     /* UI Element Colors */
-    --card-bg: #1d1f2e;
-    --card-border: #f3efe4;
-    --input-bg: #191a27;
-    --input-border: #8b8ca0;
-    --scrollbar-track: #14151f;
-    --scrollbar-thumb: #4a4d66;
-    --scrollbar-hover: #8b8ca0;
+    --card-bg: #1a1b22;
+    --card-border: #262833;
+    --input-bg: #15161c;
+    --input-border: #353846;
+    --scrollbar-track: #0e0f13;
+    --scrollbar-thumb: #353846;
+    --scrollbar-hover: #6b6e80;
 
-    /* Shadows: hard offset, no blur */
-    --shadow-sm: 2px 2px 0 #f3efe4;
-    --shadow-md: 3px 3px 0 #f3efe4;
-    --shadow-lg: 4px 4px 0 #f3efe4;
-    --shadow-xl: 6px 6px 0 #f3efe4;
+    /* Shadows: soft and blurred */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.28);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.36);
+    --shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.5);
+
+    --glow-strength: 16%;
 }
 
 /* ==========================================
@@ -77,56 +97,60 @@
    ========================================== */
 
 [data-theme="light"] {
-    /* Paper and ink: off-white paper, navy-black ink */
-    --bg-primary: #f3efe4;
-    --bg-secondary: #ebe6d8;
-    --bg-tertiary: #e4dece;
-    --bg-elevated: #fffdf7;
-    --bg-hover: #e9e3d3;
-    --bg-active: #ddd6c3;
+    /* Cool grey page, white panels */
+    --bg-primary: #f1f2f7;
+    --bg-secondary: #e9ebf2;
+    --bg-tertiary: #e4e6ef;
+    --bg-elevated: #ffffff;
+    --bg-hover: #e7e9f1;
+    --bg-active: #dcdfea;
 
     /* Text Colors */
-    --text-primary: #14141f;
-    --text-secondary: #33344a;
-    --text-tertiary: #5a5b70;
-    --text-muted: #77788b;
-    --text-inverse: #fffdf7;
+    --text-primary: #14151c;
+    --text-secondary: #3a3c4a;
+    --text-tertiary: #606273;
+    --text-muted: #7f8192;
+    --text-inverse: #ffffff;
 
     /* Label colours for status, priority, due dates and roles */
     --tone-gray: #4b5563;
-    --tone-blue: #2540c4;
+    --tone-blue: #2553c4;
     --tone-red: #c8321c;
     --tone-green: #15803d;
     --tone-amber: #a85a08;
     --tone-indigo: #4f46e5;
 
     /* Border Colors */
-    --border-primary: #cfc9ba;
-    --border-secondary: #a9a394;
-    --border-hover: #5a5b70;
+    --border-primary: #e3e5ee;
+    --border-secondary: #cfd2de;
+    --border-hover: #9a9cab;
 
-    /* Accent Colors: cobalt, with tomato and pink as extras */
-    --accent-primary: #14141f;
-    --accent-secondary: #2f4de0;
-    --accent-on: #fffdf7;
-    --accent-hover: #2a2b3d;
-    --retro-red: #ef4a30;
-    --retro-pink: #f7b6c8;
+    /* Accent Colors: violet, with coral and pink as extras */
+    --accent-primary: #14151c;
+    --accent-secondary: #5b4be0;
+    --accent-on: #ffffff;
+    --accent-hover: #2a2c38;
+    --retro-red: #ff9a86;
+    --retro-pink: #ffcfe4;
+    --btn-bg: #14151c;
+    --btn-fg: #ffffff;
 
     /* UI Element Colors */
-    --card-bg: #fffdf7;
-    --card-border: #14141f;
-    --input-bg: #fffdf7;
-    --input-border: #14141f;
-    --scrollbar-track: #ebe6d8;
-    --scrollbar-thumb: #a9a394;
-    --scrollbar-hover: #5a5b70;
+    --card-bg: #ffffff;
+    --card-border: #e6e8f0;
+    --input-bg: #ffffff;
+    --input-border: #d5d8e4;
+    --scrollbar-track: #f1f2f7;
+    --scrollbar-thumb: #cfd2de;
+    --scrollbar-hover: #9a9cab;
 
-    /* Shadows: hard offset, no blur */
-    --shadow-sm: 2px 2px 0 #14141f;
-    --shadow-md: 3px 3px 0 #14141f;
-    --shadow-lg: 4px 4px 0 #14141f;
-    --shadow-xl: 6px 6px 0 #14141f;
+    /* Shadows: soft and blurred */
+    --shadow-sm: 0 1px 2px rgba(20, 21, 28, 0.05);
+    --shadow-md: 0 6px 18px rgba(20, 21, 28, 0.06);
+    --shadow-lg: 0 12px 32px rgba(20, 21, 28, 0.09);
+    --shadow-xl: 0 24px 60px rgba(20, 21, 28, 0.14);
+
+    --glow-strength: 62%;
 }
 
 /* Base Typography */
@@ -2167,166 +2191,21 @@ img, video, iframe, canvas, svg {
     .fan-card:hover { z-index: 3; }
 }
 
-/* Landing page retro skin: paper background, ink outlines, hard offset shadows.
-   Scoped to .retro so the dashboard keeps its own look. */
-.retro {
-    --border-primary: var(--text-primary);
-    --border-secondary: var(--text-primary);
-}
+/* ==========================================
+   SOFT KIT
+   The look of the whole product: white rounded panels on a cool grey page,
+   pastel cards with dark ink, a dark side menu, pill buttons and soft shadows.
+   ========================================== */
 
-/* Big headings use the chunky poster font. It has one weight, so bold is switched off to stop the browser faking it. */
 h1,
 h2,
 .font-display {
     font-family: var(--font-display);
-    font-weight: 400;
-    letter-spacing: -0.015em;
-}
-
-.retro-dots {
-    background-image: radial-gradient(color-mix(in srgb, var(--text-primary) 22%, transparent) 1px, transparent 1.5px);
-    background-size: 22px 22px;
-}
-
-.retro-card {
-    border: 2px solid var(--text-primary);
-    box-shadow: 5px 5px 0 var(--text-primary);
-}
-
-.retro-card-off {
-    border: 2px dashed var(--text-muted);
-}
-
-.retro-tab {
-    border: 2px solid var(--text-primary);
-    border-bottom: 0;
-}
-
-.retro-mark {
-    border: 2px solid var(--text-primary);
-    box-shadow: 4px 4px 0 var(--text-primary);
-}
-
-.retro-btn {
-    border: 2px solid var(--text-primary);
-    box-shadow: 4px 4px 0 var(--text-primary);
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-
-.retro-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0 var(--text-primary);
-}
-
-.retro-btn:active {
-    transform: translate(4px, 4px);
-    box-shadow: 0 0 0 var(--text-primary);
-}
-
-.retro-btn-sm {
-    box-shadow: 3px 3px 0 var(--text-primary);
-}
-
-.retro-btn-sm:hover {
-    box-shadow: 4px 4px 0 var(--text-primary);
-}
-
-.retro-btn-sm:active {
-    transform: translate(3px, 3px);
-}
-
-.retro-sticker {
-    display: inline-block;
-    padding: 0.25rem 0.625rem;
-    border: 2px solid var(--text-primary);
-    border-radius: 999px;
-    background: var(--retro-red);
-    color: #14141f;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transform: rotate(-2deg);
+    letter-spacing: -0.02em;
 }
 
-.retro-card-off .retro-sticker {
-    color: var(--text-tertiary);
-    border-style: dashed;
-    border-color: var(--text-muted);
-    transform: none;
-}
-
-.retro-plus {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.625rem;
-    height: 1.625rem;
-    border: 2px solid var(--text-primary);
-    border-radius: 6px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .retro-btn {
-        transition: none;
-    }
-}
-
-/* App-wide retro cards: anything drawn with the card border gets an ink outline and a hard shadow */
-[style*="var(--card-border)"] {
-    border-width: 2px !important;
-    box-shadow: 4px 4px 0 var(--card-border);
-}
-
-.retro-flat[style*="var(--card-border)"] {
-    box-shadow: none;
-}
-
-/* Main action buttons: cobalt, outlined, and they press into their shadow */
-button.bg-gray-900,
-a.bg-gray-900,
-button[style*="background: var(--accent-primary)"],
-a[style*="background: var(--accent-primary)"][class*="px-"] {
-    background: var(--accent-secondary) !important;
-    color: var(--accent-on) !important;
-    border: 2px solid var(--text-primary);
-    box-shadow: 3px 3px 0 var(--text-primary);
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-
-button[style*="background: var(--accent-secondary)"] {
-    border: 2px solid var(--text-primary);
-    box-shadow: 2px 2px 0 var(--text-primary);
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-
-button.bg-gray-900:active:not(:disabled),
-button[style*="background: var(--accent-primary)"]:active:not(:disabled),
-a[style*="background: var(--accent-primary)"][class*="px-"]:active,
-button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
-    transform: translate(3px, 3px);
-    box-shadow: 0 0 0 var(--text-primary);
-}
-
-/* Rubber-stamp label, used for the verdict on a repeating meeting */
-.retro-stamp {
-    display: inline-block;
-    flex-shrink: 0;
-    padding: 0.2rem 0.6rem;
-    border: 2px solid currentColor;
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transform: rotate(-3deg);
-}
-
-/* Pop-up titles are small labels, so they keep the regular heading font */
+/* Pop-up titles are small labels */
 [role="dialog"] h2 {
     font-family: var(--font-heading);
     font-weight: 600;
@@ -2336,269 +2215,316 @@ button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
 /* Search boxes that draw their own clear button */
 .no-native-clear::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 
+/* ---- Landing page pieces (class names kept from the earlier design) ---- */
 
-/* ==========================================
-   FILING KIT
-   Office-stationery details used across the app: folder tabs, index cards,
-   dotted paper, a paperclip, highlighter marks and typed labels.
-   ========================================== */
-
-:root {
-    /* Card-stock colours. They are objects, not surfaces, so they stay the same in both themes
-       and always carry dark ink. */
-    --file-mustard: #dccb5c;
-    --file-pink: #f3c3cf;
-    --file-sky: #bfdcee;
-    --file-sage: #b9c7a2;
-    --file-sand: #ecd3a4;
-    --file-orange: #f5a653;
-    --file-red: #c8323a;
-    --file-ink: #14141f;
-    --hl: #dcf25a;
-    --paper-dot: color-mix(in srgb, var(--text-primary) 17%, transparent);
+/* Soft colour glow, used behind the landing headline */
+.retro-dots {
+    background-image:
+        radial-gradient(42rem 20rem at 18% 0%, color-mix(in srgb, var(--pastel-lime) var(--glow-strength), transparent), transparent 70%),
+        radial-gradient(40rem 22rem at 84% 6%, color-mix(in srgb, var(--pastel-lavender) var(--glow-strength), transparent), transparent 70%);
+    background-repeat: no-repeat;
 }
 
-[data-theme="dark"] {
-    --hl: color-mix(in srgb, #dcf25a 34%, transparent);
-    --paper-dot: color-mix(in srgb, var(--text-primary) 11%, transparent);
+.retro-card {
+    border: 1px solid var(--border-primary);
+    box-shadow: var(--shadow-lg);
 }
 
-/* Dotted notebook paper behind every signed-in page */
-#main-content {
-    background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.5px);
-    background-size: 20px 20px;
+.retro-card-off {
+    border: 1px dashed var(--border-secondary);
 }
 
-/* Typed labels: small capitals look like they came off a typewriter */
-.uppercase.tracking-wide,
-.uppercase.tracking-wider,
-.uppercase.tracking-widest,
-th {
-    font-family: var(--font-mono);
-}
-
-/* Highlighter swipe */
-.hl,
-#main-content h1 {
-    width: fit-content;
-    max-width: 100%;
-    padding: 0 0.3em;
-    margin-left: -0.3em;
-    background-image: linear-gradient(transparent 56%, var(--hl) 56%, var(--hl) 94%, transparent 94%);
-    border-radius: 2px;
-}
-
-#main-content h1 {
-    padding: 0;
-    margin-left: 0;
-}
-
-.hl {
-    display: inline;
-    margin-left: 0;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-}
-
-/* ---- Folder tabs ----
-   Every panel is a file folder: a small tab sticks up from its top edge.
-   Give the panel a data-tab="..." to print a label on the tab. Panels that clip
-   their contents, and the small cards inside a board, are left alone. */
-:is(div, section, details, form)[style*="var(--card-border)"]:is(.rounded-xl, .rounded-lg, .rounded-2xl):not(.overflow-hidden):not([draggable]):not(.no-tab) {
-    position: relative;
-    margin-top: 1.1rem;
-}
-
-:is(div, section, details, form)[style*="var(--card-border)"]:is(.rounded-xl, .rounded-lg, .rounded-2xl):not(.overflow-hidden):not([draggable]):not(.no-tab)::before {
-    content: attr(data-tab);
-    position: absolute;
-    left: 6%;
-    bottom: calc(100% + 2px);
-    box-sizing: border-box;
-    min-width: 5.25rem;
-    min-height: 0.75rem;
-    padding: 0 0.75rem;
-    border: 2px solid var(--card-border);
+.retro-tab {
+    border: 1px solid var(--border-primary);
     border-bottom: 0;
-    border-radius: 9px 9px 0 0;
-    background: var(--tab-color, var(--file-mustard));
-    color: var(--file-ink);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
+}
+
+.retro-mark {
+    box-shadow: var(--shadow-md);
+}
+
+.retro-btn {
+    border-radius: 999px !important;
+    box-shadow: var(--shadow-md);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.retro-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.retro-btn:active {
+    transform: translateY(0);
+    box-shadow: var(--shadow-sm);
+}
+
+.retro-sticker {
+    display: inline-block;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: var(--pastel-lime);
+    color: var(--pastel-ink);
+    font-family: var(--font-heading);
+    font-size: 0.6875rem;
     font-weight: 600;
-    line-height: 1.1rem;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     white-space: nowrap;
-    pointer-events: none;
 }
 
-/* A run of folders looks like a drawer of dividers: each tab sits further along, in the next colour */
-:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 2) { --tab-color: var(--file-pink); }
-:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 3) { --tab-color: var(--file-sky); }
-:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 4) { --tab-color: var(--file-sage); }
-
-details[style*="var(--card-border)"]:nth-of-type(4n + 2)::before { left: 29% !important; }
-details[style*="var(--card-border)"]:nth-of-type(4n + 3)::before { left: 52% !important; }
-details[style*="var(--card-border)"]:nth-of-type(4n + 4)::before { left: 72% !important; }
-
-/* Dividers need a little room for the tab above them */
-details[style*="var(--card-border)"] + details[style*="var(--card-border)"] {
-    margin-top: 1.4rem;
+.retro-card-off .retro-sticker {
+    background: var(--bg-tertiary);
+    color: var(--text-tertiary);
 }
 
-/* ---- Index cards ---- */
+.retro-plus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+}
 
-/* The summary strip is four coloured cards with typed figures */
+@media (prefers-reduced-motion: reduce) {
+    .retro-btn {
+        transition: none;
+    }
+}
+
+/* ---- Panels ---- */
+
+/* Anything drawn with the card border is a soft white panel */
+[style*="var(--card-border)"] {
+    border-width: 1px !important;
+    box-shadow: var(--shadow-md);
+}
+
+.retro-flat[style*="var(--card-border)"] {
+    box-shadow: none;
+}
+
+/* A wash of colour at the top of every signed-in page */
+#main-content {
+    background-image:
+        radial-gradient(46rem 15rem at 8% -5rem, color-mix(in srgb, var(--pastel-lime) var(--glow-strength), transparent), transparent 72%),
+        radial-gradient(44rem 16rem at 88% -6rem, color-mix(in srgb, var(--pastel-lavender) var(--glow-strength), transparent), transparent 72%);
+    background-repeat: no-repeat;
+}
+
+/* ---- Buttons ---- */
+
+/* Main action buttons are pills */
+button.bg-gray-900,
+a.bg-gray-900,
+button[style*="background: var(--accent-primary)"],
+a[style*="background: var(--accent-primary)"][class*="px-"] {
+    background: var(--btn-bg) !important;
+    color: var(--btn-fg) !important;
+    border: 0;
+    border-radius: 999px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+button[style*="background: var(--accent-secondary)"] {
+    border-radius: 999px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+button.bg-gray-900:hover:not(:disabled),
+a.bg-gray-900:hover,
+button[style*="background: var(--accent-primary)"]:hover:not(:disabled),
+a[style*="background: var(--accent-primary)"][class*="px-"]:hover,
+button[style*="background: var(--accent-secondary)"]:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+button.bg-gray-900:active:not(:disabled),
+button[style*="background: var(--accent-primary)"]:active:not(:disabled),
+a[style*="background: var(--accent-primary)"][class*="px-"]:active,
+button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: none;
+}
+
+/* Verdict on a repeating meeting: a tinted pill */
+.retro-stamp {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+    font-family: var(--font-heading);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* ---- Pastel cards ---- */
+
+/* Shared by every pastel card: dark ink on top, whatever the theme */
+.index-cards > *,
+li[style*="var(--card-border)"].rounded-xl,
+[draggable][style*="var(--card-border)"] {
+    --text-primary: var(--pastel-ink);
+    --text-secondary: #2c2e3a;
+    --text-tertiary: #454757;
+    --text-muted: #55576a;
+    --tone-gray: #3f4654;
+    --tone-blue: #1f46ad;
+    --tone-red: #b02614;
+    --tone-green: #116b32;
+    --tone-amber: #8a4806;
+    --tone-indigo: #4038c9;
+    --bg-secondary: rgba(20, 21, 28, 0.06);
+    --bg-tertiary: rgba(20, 21, 28, 0.08);
+    --bg-hover: rgba(20, 21, 28, 0.1);
+    --bg-active: rgba(20, 21, 28, 0.14);
+    --bg-elevated: #ffffff;
+    --card-bg: rgba(255, 255, 255, 0.6);
+    --input-bg: rgba(255, 255, 255, 0.7);
+    --input-border: rgba(20, 21, 28, 0.2);
+    --border-primary: rgba(20, 21, 28, 0.13);
+    --border-secondary: rgba(20, 21, 28, 0.2);
+    --accent-primary: var(--pastel-ink);
+    --text-inverse: #ffffff;
+    color: var(--pastel-ink);
+    border: 0 !important;
+}
+
+/* The summary strip: four pastel tiles */
 .index-cards {
     gap: 0.75rem !important;
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
     overflow: visible !important;
-    padding: 0.25rem 0.25rem 0.5rem;
 }
 
 .index-cards > * {
-    --text-primary: var(--file-ink);
-    --text-secondary: #2b2c3c;
-    --text-tertiary: #3a3b4f;
-    --text-muted: #4a4b60;
-    --tone-red: #9c1620;
-    --border-primary: color-mix(in srgb, var(--file-ink) 25%, transparent);
-    border: 2px solid var(--card-border);
-    border-radius: 4px;
-    box-shadow: 3px 3px 0 var(--card-border);
-    font-family: var(--font-mono);
-    background-color: var(--file-orange) !important;
-    background-image: repeating-linear-gradient(transparent 0 1.55rem, color-mix(in srgb, var(--file-ink) 13%, transparent) 1.55rem calc(1.55rem + 1px));
+    border-radius: var(--radius-xl);
+    background-color: var(--pastel-lavender) !important;
 }
 
-.index-cards > :nth-child(4n + 1) { transform: rotate(-0.8deg); }
-.index-cards > :nth-child(4n + 2) { background-color: var(--file-pink) !important; transform: rotate(0.6deg); }
-.index-cards > :nth-child(4n + 3) { background-color: var(--file-mustard) !important; transform: rotate(-0.4deg); }
-.index-cards > :nth-child(4n + 4) { background-color: var(--file-sky) !important; transform: rotate(0.9deg); }
+.index-cards > :nth-child(4n + 2) { background-color: var(--pastel-yellow) !important; }
+.index-cards > :nth-child(4n + 3) { background-color: var(--pastel-pink) !important; }
+.index-cards > :nth-child(4n + 4) { background-color: var(--pastel-mint) !important; }
 
-/* Task cards on the board and in the grid: ruled cards with a coloured header band */
+/* Task cards on the board and in the grid take turns through the pastel colours */
 li[style*="var(--card-border)"].rounded-xl,
 [draggable][style*="var(--card-border)"] {
-    border-radius: 4px !important;
-    border-top: 7px solid var(--file-mustard) !important;
-    background-image: repeating-linear-gradient(transparent 0 1.6rem, color-mix(in srgb, var(--tone-blue) 16%, transparent) 1.6rem calc(1.6rem + 1px));
+    background: var(--pastel-lavender) !important;
+    box-shadow: none;
 }
 
-li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 2),
-[draggable][style*="var(--card-border)"]:nth-child(4n + 2) { border-top-color: var(--file-pink) !important; }
-li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 3),
-[draggable][style*="var(--card-border)"]:nth-child(4n + 3) { border-top-color: var(--file-sky) !important; }
-li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 4),
-[draggable][style*="var(--card-border)"]:nth-child(4n + 4) { border-top-color: var(--file-orange) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(5n + 2),
+[draggable][style*="var(--card-border)"]:nth-child(5n + 2) { background: var(--pastel-sky) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(5n + 3),
+[draggable][style*="var(--card-border)"]:nth-child(5n + 3) { background: var(--pastel-peach) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(5n + 4),
+[draggable][style*="var(--card-border)"]:nth-child(5n + 4) { background: var(--pastel-mint) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(5n + 5),
+[draggable][style*="var(--card-border)"]:nth-child(5n + 5) { background: var(--pastel-pink) !important; }
 
-/* ---- Paperclip ---- */
-.clipped {
-    position: relative;
+@media (prefers-reduced-motion: no-preference) {
+    .index-cards > *,
+    li[style*="var(--card-border)"].rounded-xl,
+    [draggable][style*="var(--card-border)"] {
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .index-cards > :hover,
+    li[style*="var(--card-border)"].rounded-xl:hover,
+    [draggable][style*="var(--card-border)"]:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
 }
 
-.clipped::after {
-    content: "";
-    position: absolute;
-    top: -18px;
-    right: 72px;
-    width: 20px;
-    height: 52px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 52' fill='none' stroke='%238b8f9c' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M14.5 12v27a5 5 0 0 1-10 0V9.5a7 7 0 0 1 14 0V40'/%3E%3C/svg%3E") no-repeat center / contain;
-    transform: rotate(6deg);
-    pointer-events: none;
-    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.25));
+/* ---- Side menu: a dark panel in both themes ---- */
+aside[aria-label="Main navigation"] {
+    --bg-primary: #101116;
+    --bg-hover: #1f2029;
+    --bg-active: #2a2c38;
+    --text-primary: #f4f4f7;
+    --text-secondary: #cfd0da;
+    --text-tertiary: #9a9cab;
+    --text-muted: #737585;
+    --text-inverse: #14151c;
+    --border-primary: #101116;
+    --accent-primary: #f4f4f7;
+    --accent-secondary: var(--pastel-lime);
+    --accent-on: var(--pastel-ink);
 }
 
-/* ---- Drawer tabs in the side menu ---- */
 aside[aria-label="Main navigation"] a[aria-current="page"] {
-    margin-right: -0.75rem;
-    border: 2px solid var(--text-primary);
-    border-right: 0;
-    border-radius: 9px 0 0 9px;
-    background: var(--file-mustard) !important;
-    color: var(--file-ink) !important;
+    border-radius: 999px;
+    background: var(--pastel-lavender) !important;
+    color: var(--pastel-ink) !important;
 }
 
+aside[aria-label="Main navigation"] a,
+aside[aria-label="Main navigation"] button {
+    border-radius: 999px;
+}
+
+/* Phone bottom menu: the current page sits in a pastel pill */
 nav[aria-label="Main navigation"] a[aria-current="page"] {
-    border: 2px solid var(--text-primary);
-    border-bottom: 0;
-    border-radius: 9px 9px 0 0;
-    background: var(--file-mustard);
+    border-radius: var(--radius-lg);
+    background: var(--pastel-lavender);
 }
 
 nav[aria-label="Main navigation"] a[aria-current="page"] * {
-    color: var(--file-ink) !important;
+    color: var(--pastel-ink) !important;
 }
 
-/* ---- Divider tabs for tab bars ---- */
+/* ---- Tab bars: a row of pills in a grey track ---- */
 [role="tablist"] {
-    gap: 0.375rem !important;
-    align-items: flex-end;
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: 0.25rem !important;
+    padding: 0.25rem;
+    border: 0 !important;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
 [role="tab"] {
-    padding: 0.5rem 0.9rem !important;
-    border: 2px solid var(--text-primary) !important;
-    border-bottom: 0 !important;
-    border-radius: 9px 9px 0 0;
-    background: var(--bg-tertiary);
-    color: var(--text-secondary) !important;
-    font-family: var(--font-mono);
-    font-size: 0.75rem !important;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    padding: 0.45rem 1rem !important;
+    border: 0 !important;
+    border-radius: 999px;
+    color: var(--text-tertiary) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500;
+    white-space: nowrap;
 }
-
-[role="tab"]:nth-child(3n + 1)[aria-selected="true"] { background: var(--file-mustard); }
-[role="tab"]:nth-child(3n + 2)[aria-selected="true"] { background: var(--file-pink); }
-[role="tab"]:nth-child(3n + 3)[aria-selected="true"] { background: var(--file-sky); }
 
 [role="tab"][aria-selected="true"] {
-    padding-top: 0.75rem !important;
-    color: var(--file-ink) !important;
+    background: var(--btn-bg);
+    color: var(--btn-fg) !important;
 }
 
-/* ---- Label holder, like the card slot on a filing drawer ---- */
+/* ---- Workspace switcher in the top bar ---- */
 .label-holder {
-    border: 2px solid var(--text-primary) !important;
-    border-radius: 4px !important;
+    border: 1px solid var(--border-primary) !important;
+    border-radius: 999px !important;
     background: var(--bg-elevated) !important;
-    box-shadow: inset 0 0 0 3px var(--bg-tertiary), 2px 2px 0 var(--text-primary);
-    font-family: var(--font-mono);
+    box-shadow: var(--shadow-sm);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .index-cards > * {
-        transition: transform 0.15s ease;
-    }
-
-    .index-cards > :hover {
-        transform: rotate(0deg) translateY(-2px);
-    }
+/* Soft highlight behind a word */
+.hl {
+    padding: 0 0.3em;
+    border-radius: 0.4em;
+    background: color-mix(in srgb, var(--pastel-lime) 70%, transparent);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
 }
-
-/* Landing page cards are folders too */
-.retro .retro-card:not(.overflow-hidden):not(.rounded-tl-none) {
-    position: relative;
-}
-
-.retro .retro-card:not(.overflow-hidden):not(.rounded-tl-none)::before {
-    content: "";
-    position: absolute;
-    left: 7%;
-    bottom: calc(100% + 2px);
-    width: 5.5rem;
-    height: 0.8rem;
-    border: 2px solid var(--text-primary);
-    border-bottom: 0;
-    border-radius: 9px 9px 0 0;
-    background: var(--file-mustard);
-    pointer-events: none;
-}
-
-.retro .retro-card:nth-child(4n + 2)::before { background: var(--file-pink); left: 30%; }
-.retro .retro-card:nth-child(4n + 3)::before { background: var(--file-sky); left: 52%; }
-.retro .retro-card:nth-child(4n + 4)::before { background: var(--file-sage); left: 18%; }
