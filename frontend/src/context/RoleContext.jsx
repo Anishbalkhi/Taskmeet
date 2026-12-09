@@ -22,6 +22,7 @@ const PERMISSIONS = {
     "viewAllTasks",
   ],
   MEMBER: [
+    "inviteMembers",
     "createTask", "viewAllTasks",
   ],
 };

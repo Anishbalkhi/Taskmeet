@@ -75,8 +75,12 @@ export const inviteMember = asyncHandler(async (req, res, next) => {
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
 
   const requester = workspace.members.find(m => String(m.user) === String(req.user._id));
-  if (!requester || !['owner', 'admin', 'manager'].includes(requester.role)) {
+  // Anyone in the workspace can invite, but nobody can hand out a role above their own
+  if (!requester) {
     return next(new ErrorResponse('Not authorized to invite members', 403));
+  }
+  if (memberRole !== 'member' && !['owner', 'admin', 'manager'].includes(requester.role)) {
+    return next(new ErrorResponse('Members can only invite other members', 403));
   }
   if (memberRole === 'admin' && requester.role === 'manager') {
     return next(new ErrorResponse('Only owners and admins can invite admins', 403));

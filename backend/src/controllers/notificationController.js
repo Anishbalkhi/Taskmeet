@@ -64,7 +64,8 @@ export const acceptInvite = asyncHandler(async (req, res, next) => {
   const inviter = workspace.members.find(m => String(m.user) === String(notif.invitedBy));
   const inviterCanStillInvite = !!inviter && (
     ['owner', 'admin'].includes(inviter.role) ||
-    (inviter.role === 'manager' && role !== 'admin')
+    (inviter.role === 'manager' && role !== 'admin') ||
+    role === 'member'
   );
   if (!alreadyMember && !inviterCanStillInvite) {
     notif.inviteStatus = 'declined';

@@ -18,9 +18,9 @@ const WorkspaceSettings = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const canManage = usePermission("removeMember");       // owners and admins
-    const canInvite = usePermission("inviteMembers");      // owners, admins and managers
+    const canInvite = usePermission("inviteMembers");      // everyone in the workspace; members can only invite members
     const canEditWorkspace = usePermission("manageWorkspace");
-    const { isManager } = useRole();
+    const { isManager, isMember } = useRole();
     const { toast, confirm } = useFeedback();
     const [members, setMembers] = useState([]);
     const [loadingMembers, setLoadingMembers] = useState(false);
@@ -350,8 +350,8 @@ const WorkspaceSettings = () => {
                                                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all appearance-none pr-10 cursor-pointer"
                                             >
                                                 <option value="member">Member — can create tasks and work on their own</option>
-                                                <option value="manager">Manager — can create & assign tasks</option>
-                                                {!isManager && <option value="admin">Admin — full workspace access</option>}
+                                                {!isMember && <option value="manager">Manager — can create & assign tasks</option>}
+                                                {!isManager && !isMember && <option value="admin">Admin — full workspace access</option>}
                                             </select>
                                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                                         </div>
