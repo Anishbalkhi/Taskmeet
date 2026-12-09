@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Clock, Loader2 } from "lucide-react";
 import { useTaskActions } from "../../context/TaskActionsContext";
+import { describeDueDate } from "./taskMeta";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
 const primaryBtn = { background: "var(--accent-primary)", color: "var(--text-inverse)" };
@@ -11,12 +12,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Why this task is being asked about, in a few words
 const reason = (task) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (task.dueDate) {
-        const late = Math.floor((today - new Date(task.dueDate)) / DAY_MS);
-        if (late >= 1) return { text: `${plural(late, "day")} overdue`, late: true };
-    }
+    // Same wording and day count as the task card, which reads the due date as a calendar date
+    const due = describeDueDate(task.dueDate, task.status);
+    if (due?.tone === "overdue") return { text: due.label, late: true };
     const quiet = Math.floor((Date.now() - new Date(task.updated_at || task.created_at)) / DAY_MS);
     return { text: `No change for ${plural(quiet, "day")}`, late: false };
 };
