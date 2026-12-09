@@ -1,6 +1,7 @@
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import TaskBoard from "../components/tasks/TaskBoard";
+import StaleTasks from "../components/tasks/StaleTasks";
 
 const UserHome = () => {
     const { tasks } = useWorkspace();
@@ -20,6 +21,7 @@ const UserHome = () => {
             subtitle="Tasks assigned to you, plus unassigned tasks you created"
             tasks={myTasks}
             emptyText="Nothing on your plate. Create a task, or ask a teammate to assign one to you."
+            banner={<StaleTasks tasks={myTasks} />}
         />
     );
 };

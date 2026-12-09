@@ -22,7 +22,9 @@ const taskSchema = new mongoose.Schema({
   assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   // Set when the task was created from a meeting's notes
-  meeting: { type: mongoose.Schema.Types.ObjectId, ref: 'Meeting', default: null, index: true }
+  meeting: { type: mongoose.Schema.Types.ObjectId, ref: 'Meeting', default: null, index: true },
+  // Last time someone confirmed this open task is still being worked on
+  checkedAt: { type: Date, default: null }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
   collection: 'tasks'

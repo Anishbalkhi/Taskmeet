@@ -4,7 +4,7 @@ const notificationSchema = new mongoose.Schema({
   recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   type: {
     type: String,
-    enum: ['task_assigned', 'workspace_invite'],
+    enum: ['task_assigned', 'workspace_invite', 'task_stale'],
     required: true
   },
   read: { type: Boolean, default: false },

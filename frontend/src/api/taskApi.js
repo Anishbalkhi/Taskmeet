@@ -18,6 +18,26 @@ export const updateTaskStatus = (taskId, status) =>
 export const deleteTask = (taskId) =>
     axiosClient.delete(`/tasks/${taskId}`);
 
+// "Still working on it": stops an open task being asked about for a week
+export const confirmTaskOpen = (taskId) =>
+    axiosClient.patch(`/tasks/${taskId}/check`);
+
+export const MAX_RECORDING_MB = 14;
+
+const RECORDING_TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", webm: "audio/webm", aac: "audio/aac", flac: "audio/flac" };
+
+// The type to send a recording as, or "" when it is not a kind the server can read
+export const recordingType = (file) => {
+    const extension = (file.name.split(".").pop() || "").toLowerCase();
+    if (RECORDING_TYPES[extension]) return RECORDING_TYPES[extension];
+    const known = Object.values(RECORDING_TYPES);
+    return known.includes(file.type) ? file.type : "";
+};
+
+// Sends the recording file itself and gets its transcript back. Slow for long recordings.
+export const transcribeRecording = (workspaceId, file, type) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/transcribe`, file, { headers: { "Content-Type": type }, timeout: 200000 });
+
 // Reading notes with AI can take a while, so this call gets a longer timeout than the default
 export const extractMeetingTasks = (workspaceId, notes, today) =>
     axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/extract`, { notes, today }, { timeout: 90000 });

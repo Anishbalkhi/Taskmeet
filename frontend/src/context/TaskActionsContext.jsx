@@ -4,7 +4,7 @@ import { useWorkspace } from "./WorkspaceContext";
 import { useAuth } from "./AuthContext";
 import { useRole } from "./RoleContext";
 import { useFeedback } from "../components/common/Feedback";
-import { createTask, updateTask, updateTaskStatus, deleteTask } from "../api/taskApi";
+import { createTask, updateTask, updateTaskStatus, deleteTask, confirmTaskOpen } from "../api/taskApi";
 import TaskModal from "../components/tasks/TaskModal";
 import MeetingNotesModal from "../components/tasks/MeetingNotesModal";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -25,6 +25,7 @@ export const TaskActionsProvider = ({ children }) => {
     const [saving, setSaving] = useState(false);
     const [modalError, setModalError] = useState("");
     const [notesOpen, setNotesOpen] = useState(false);
+    const [notesPreset, setNotesPreset] = useState(null);
 
     const myId = String(user?.id || "");
     const isCreator = (task) => String(task.createdBy?.id || "") === myId;
@@ -46,12 +47,15 @@ export const TaskActionsProvider = ({ children }) => {
         setModal({ open: true, task: null });
     }, [currentWorkspace, navigate, toast]);
 
-    const openFromNotes = useCallback(() => {
+    // `preset` can carry a meeting name and repeating-meeting name, for a meeting picked from the calendar.
+    // This is also used straight as a click handler, so anything that is not a preset is ignored.
+    const openFromNotes = useCallback((preset) => {
         if (!currentWorkspace) {
             toast("Create or join a workspace before adding tasks.", "info");
             navigate("/dashboard/create-workspace");
             return;
         }
+        setNotesPreset(preset && typeof preset.title === "string" ? { title: preset.title, series: preset.series || "" } : null);
         setNotesOpen(true);
     }, [currentWorkspace, navigate, toast]);
 
@@ -105,6 +109,16 @@ export const TaskActionsProvider = ({ children }) => {
         }
     }, [refreshTasks, toast]);
 
+    const confirmOpen = useCallback(async (task) => {
+        try {
+            await confirmTaskOpen(task.id);
+            await refreshTasks();
+            toast("Noted. We will ask again in a week.");
+        } catch (err) {
+            toast(errorMessage(err, "Could not save that. Please try again."), "error");
+        }
+    }, [refreshTasks, toast]);
+
     const removeTask = useCallback(async (task) => {
         const ok = await confirm({
             title: "Delete this task?",
@@ -123,7 +137,7 @@ export const TaskActionsProvider = ({ children }) => {
     }, [confirm, refreshTasks, toast]);
 
     return (
-        <TaskActionsContext.Provider value={{ openCreate, openFromNotes, openEdit, changeStatus, removeTask, canEdit, canChangeStatus, canDelete }}>
+        <TaskActionsContext.Provider value={{ openCreate, openFromNotes, openEdit, changeStatus, confirmOpen, removeTask, canEdit, canChangeStatus, canDelete }}>
             {children}
             <TaskModal
                 isOpen={modal.open}
@@ -133,7 +147,7 @@ export const TaskActionsProvider = ({ children }) => {
                 loading={saving}
                 error={modalError}
             />
-            <MeetingNotesModal isOpen={notesOpen} onClose={closeNotes} onCreated={handleNotesCreated} />
+            <MeetingNotesModal isOpen={notesOpen} preset={notesPreset} onClose={closeNotes} onCreated={handleNotesCreated} />
         </TaskActionsContext.Provider>
     );
 };

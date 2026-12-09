@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { X, Sparkles, AlertCircle, ArrowLeft, Plus } from "lucide-react";
+import { X, Sparkles, AlertCircle, ArrowLeft, Plus, Mic, Loader2 } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { useAuth } from "../../context/AuthContext";
 import usePermission from "../../hooks/usePermission";
 import { getWorkspaceMembers } from "../../api/workspaceApi";
-import { extractMeetingTasks, createTask } from "../../api/taskApi";
+import { extractMeetingTasks, createTask, transcribeRecording, recordingType, MAX_RECORDING_MB } from "../../api/taskApi";
 import { createMeeting, getMeetings } from "../../api/meetingApi";
 import { PRIORITY_OPTIONS, getStatus } from "./taskMeta";
 
@@ -44,11 +44,12 @@ const inputStyle = {
 };
 
 /**
- * Paste meeting notes, review the tasks found in them, then create the ones you keep.
+ * Paste meeting notes (or upload a recording to get them), review the tasks found, then create the ones you keep.
+ * `preset` names the meeting up front, for one picked from the calendar: { title, series }.
  * The meeting is saved too, so every task links back to it.
  * onCreated(count, allCreated, meetingId) runs after at least one task was created.
  */
-const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
+const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const { currentWorkspace, tasks: workspaceTasks } = useWorkspace();
     const { user } = useAuth();
     const canAssignOthers = usePermission("assignTask");
@@ -68,6 +69,9 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     const [pastMeetings, setPastMeetings] = useState([]);
     const [series, setSeries] = useState("");
     const [seriesTouched, setSeriesTouched] = useState(false);
+    const [listening, setListening] = useState(false); // a recording is being turned into text
+    const [recordingNote, setRecordingNote] = useState("");
+    const fileRef = useRef(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -76,12 +80,14 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
         setRows([]);
         setError("");
         setBusy(false);
-        setMeetingTitle(defaultMeetingTitle());
+        setMeetingTitle(preset?.title || defaultMeetingTitle());
         setReadOut({ summary: "", decisions: [] });
         setMeetingId(null);
-        setSeries("");
-        setSeriesTouched(false);
-    }, [isOpen]);
+        setSeries(preset?.series || "");
+        setSeriesTouched(!!preset?.series);
+        setListening(false);
+        setRecordingNote("");
+    }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The previous meeting, to remind people what is still open from it
     useEffect(() => {
@@ -113,10 +119,10 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
 
     useEffect(() => {
         if (!isOpen) return;
-        const onKey = (e) => { if (e.key === "Escape" && !busy) onClose(); };
+        const onKey = (e) => { if (e.key === "Escape" && !busy && !listening) onClose(); };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [isOpen, busy, onClose]);
+    }, [isOpen, busy, listening, onClose]);
 
     if (!isOpen) return null;
 
@@ -152,6 +158,38 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                 : "Could not read the notes. Please try again."));
         } finally {
             setBusy(false);
+        }
+    };
+
+    // Turns an uploaded recording into text and puts it in the notes box, to be read before finding tasks
+    const readRecording = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        const type = recordingType(file);
+        if (!type) { setError("That file type is not supported. Use MP3, M4A, WAV, OGG, WEBM, AAC or FLAC."); return; }
+        if (file.size > MAX_RECORDING_MB * 1024 * 1024) {
+            setError(`That recording is ${(file.size / 1048576).toFixed(1)} MB. The limit is ${MAX_RECORDING_MB} MB, so use a shorter or more compressed one.`);
+            return;
+        }
+        setListening(true);
+        setError("");
+        setRecordingNote("");
+        try {
+            const res = await transcribeRecording(currentWorkspace.id, file, type);
+            const { transcript, cutOff } = res.data.data;
+            const joined = (notes.trim() ? `${notes.trim()}\n\n` : "") + transcript;
+            const tooLong = joined.length > MAX_NOTES;
+            setNotes(joined.slice(0, MAX_NOTES));
+            setRecordingNote(cutOff
+                ? "The recording was long, so the transcript stops before the end. Read it through before finding tasks."
+                : `Transcript of "${file.name}" added${tooLong ? `, cut to ${MAX_NOTES} characters` : ""}. Read it through before finding tasks.`);
+        } catch (err) {
+            setError(err.response?.data?.message || (err.code === "ECONNABORTED"
+                ? "Reading the recording took too long. Try a shorter one."
+                : "Could not read the recording. Please try again."));
+        } finally {
+            setListening(false);
         }
     };
 
@@ -211,7 +249,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
     const assigneeOptions = canAssignOthers ? members : members.filter((m) => m.id === myId);
 
     return (
-        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm" onClick={() => !busy && onClose()}>
+        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm" onClick={() => !busy && !listening && onClose()}>
             <div
                 role="dialog"
                 aria-modal="true"
@@ -226,7 +264,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                             <Sparkles className="w-4 h-4" /> Tasks from meeting notes
                         </h2>
                         <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                            {step === "notes" ? "Step 1 of 2: paste the notes" : "Step 2 of 2: review before creating"}
+                            {step === "notes" ? "Step 1 of 2: paste the notes or upload a recording" : "Step 2 of 2: review before creating"}
                         </p>
                     </div>
                     <button onClick={onClose} disabled={busy} aria-label="Close" className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-tertiary)" }}>
@@ -271,6 +309,18 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                             <div className="flex items-center justify-between mt-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
                                 <span>Nothing is created until you review the list.</span>
                                 <span style={{ fontFamily: "var(--font-mono)" }}>{notes.length}/{MAX_NOTES}</span>
+                            </div>
+                            <div className="mt-4 pt-4 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderTop: "1px solid var(--border-primary)" }}>
+                                <input ref={fileRef} type="file" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.wav,.ogg,.webm,.aac,.flac" onChange={readRecording} className="sr-only" tabIndex={-1} aria-hidden="true" />
+                                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy || listening} className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                    {listening ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
+                                    {listening ? "Listening to the recording…" : "Upload a recording"}
+                                </button>
+                                <p className="text-xs flex-1 min-w-[12rem] leading-relaxed" aria-live="polite" style={{ color: recordingNote ? "var(--text-secondary)" : "var(--text-muted)" }}>
+                                    {listening
+                                        ? "This can take a minute or two. Keep this window open."
+                                        : recordingNote || `No notes? Upload the audio instead: MP3, M4A or WAV, up to ${MAX_RECORDING_MB} MB. It is sent to Google's Gemini to be written down, and MeetTask does not keep the file.`}
+                                </p>
                             </div>
                         </>
                     ) : (
@@ -408,7 +458,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated }) => {
                             {rows.some((r) => r.done) ? "Close" : "Cancel"}
                         </button>
                         {step === "notes" ? (
-                            <button type="button" onClick={findTasks} disabled={busy || !notes.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                            <button type="button" onClick={findTasks} disabled={busy || listening || !notes.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
                                 {busy
                                     ? <span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
                                     : <Sparkles className="w-4 h-4" />}

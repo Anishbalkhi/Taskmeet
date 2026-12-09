@@ -4,6 +4,7 @@ import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { extractTasksFromNotes } from '../services/meetingNotesService.js';
+import { canTranscribe, transcribeAudio, logAiError } from '../services/aiService.js';
 
 const MAX_NOTES_LENGTH = 20000;
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
@@ -40,6 +41,58 @@ export const extractMeetingTasks = asyncHandler(async (req, res, next) => {
     : tasks.map(t => (t.assignedTo && t.assignedTo !== String(req.user._id) ? { ...t, assignedTo: null } : t));
 
   res.json({ success: true, data: { tasks: proposed, method, summary, decisions } });
+});
+
+/* ---------- recordings ---------- */
+
+// What the browser calls each kind of file, and what the AI expects it to be called
+const AUDIO_TYPES = {
+  'audio/mpeg': 'audio/mp3',
+  'audio/mp3': 'audio/mp3',
+  'audio/wav': 'audio/wav',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/ogg': 'audio/ogg',
+  'audio/webm': 'audio/webm',
+  'video/webm': 'audio/webm',
+  'audio/mp4': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'video/mp4': 'audio/mp4',
+  'audio/aac': 'audio/aac',
+  'audio/flac': 'audio/flac',
+  'audio/x-flac': 'audio/flac',
+};
+
+// Turns an uploaded recording into text. Nothing is saved: the text goes back to the notes box,
+// where the user reads it and then runs the normal "find tasks" step.
+export const transcribeRecording = asyncHandler(async (req, res, next) => {
+  const workspace = await Workspace.findById(req.params.id);
+  if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
+  if (!workspace.members.some(m => String(m.user) === String(req.user._id))) {
+    return next(new ErrorResponse('Not a member of this workspace', 403));
+  }
+
+  const kind = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const mimeType = AUDIO_TYPES[kind];
+  if (!mimeType) return next(new ErrorResponse('That file type is not supported. Use MP3, M4A, WAV, OGG, WEBM, AAC or FLAC.', 415));
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) return next(new ErrorResponse('The recording arrived empty. Please choose the file again.', 400));
+  if (!canTranscribe()) return next(new ErrorResponse('Recordings cannot be read on this server yet, because it has no Gemini key. Paste your notes instead.', 503));
+
+  try {
+    const { text, cutOff } = await transcribeAudio({ buffer: req.body, mimeType });
+    if (!text) return next(new ErrorResponse('No speech was found in that recording.', 422));
+    res.json({ success: true, data: { transcript: text, cutOff } });
+  } catch (error) {
+    logAiError('Transcription AI', error);
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    next(new ErrorResponse(
+      error?.status === 429 ? 'The AI is busy right now. Try again in a minute.'
+        : timedOut ? 'That recording took too long to read. Try a shorter one.'
+        : 'The recording could not be read. Try again, or use a shorter recording.',
+      502,
+    ));
+  }
 });
 
 /* ---------- saved meetings ---------- */

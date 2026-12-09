@@ -50,13 +50,13 @@ const plans = [
     price: "$0",
     note: "forever",
     text: "For individuals and small teams",
-    items: ["Unlimited workspaces and tasks", "Tasks from meeting notes", "Meetings page and follow-through score", "Roles, assignments and notifications"],
+    items: ["Unlimited workspaces and tasks", "Tasks from meeting notes or a recording", "Meetings page and follow-through score", "Calendar link and reminders for stale tasks", "Roles, assignments and notifications"],
   },
   {
     name: "Pro",
     price: "Coming soon",
     text: "For growing teams and businesses",
-    items: ["Everything in Free", "Audio upload to transcript", "Morning digest email", "Priority support"],
+    items: ["Everything in Free", "Morning digest email", "Priority support"],
     disabled: true,
   },
 ];
@@ -248,7 +248,7 @@ const NotesDemo = () => {
 };
 
 const faqs = [
-  { q: "Do I need to record the meeting?", a: "No. MeetTask does not join or record calls. You paste the notes you already typed, or a transcript from whatever tool you use." },
+  { q: "Do I need to record the meeting?", a: "No. MeetTask does not join or record calls. You paste the notes you already typed, or a transcript from whatever tool you use. If you only have audio, you can upload a short recording and it is written down for you." },
   { q: "What kind of notes work?", a: "Bullets or plain lines, up to 20,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
   { q: "Are tasks created without asking me?", a: "No. You always see the list first. Rename a task, change its owner, date or priority, untick what you don't need, and only then create them." },
   { q: "What is the follow-through score?", a: "The share of a meeting's action items that are finished. Each meeting has its own page showing the score, the open items and who they are with." },

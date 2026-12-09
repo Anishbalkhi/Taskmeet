@@ -29,7 +29,7 @@ const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
         setActioning(false);
     };
 
-    const isTaskNotif = notif.type === "task_assigned";
+    const isTaskNotif = notif.type === "task_assigned" || notif.type === "task_stale";
     const isInvite = notif.type === "workspace_invite";
     const isPending = notif.inviteStatus === "pending";
     const isAccepted = notif.inviteStatus === "accepted";
@@ -160,7 +160,7 @@ const Notifications = () => {
 
     const filtered = notifications.filter((n) => {
         if (filter === "unread") return !n.read;
-        if (filter === "tasks") return n.type === "task_assigned";
+        if (filter === "tasks") return n.type === "task_assigned" || n.type === "task_stale";
         if (filter === "invites") return n.type === "workspace_invite";
         return true;
     });

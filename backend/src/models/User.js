@@ -37,6 +37,8 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, default: '' },
   location: { type: String, default: '' },
   website: { type: String, default: '' },
+  // Private iCal link to the person's calendar. It opens the whole calendar, so it is never sent to the browser.
+  calendar_url: { type: String, default: '', select: false },
  
 }, {
   timestamps: {

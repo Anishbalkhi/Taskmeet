@@ -25,6 +25,47 @@ const canManageTask = (task, member, userId) =>
     String(task.assignedTo) === String(userId)
   );
 
+const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+// An open task is worth asking about when it is past its due date or nobody has touched it for a
+// week, unless someone confirmed within the last week that it is still being worked on.
+export const needsCheck = (task, now = Date.now()) => {
+  if (task.status === 'Completed') return false;
+  if (task.checkedAt && now - new Date(task.checkedAt).getTime() < STALE_AFTER_MS) return false;
+  const today = new Date(now);
+  today.setUTCHours(0, 0, 0, 0);
+  const overdue = !!task.dueDate && new Date(task.dueDate) < today;
+  const untouched = now - new Date(task.updated_at || task.created_at).getTime() >= STALE_AFTER_MS;
+  return overdue || untouched;
+};
+
+const idOf = (value) => String(value?._id || value || '');
+
+// One reminder a week per workspace, for the person whose tasks have gone quiet. Never blocks the request.
+const remindAboutStaleTasks = async (user, workspace, tasks) => {
+  try {
+    const me = String(user._id);
+    const mine = tasks.filter(t => needsCheck(t) && (t.assignedTo ? idOf(t.assignedTo) === me : idOf(t.createdBy) === me));
+    if (!mine.length) return;
+    const recent = await Notification.exists({
+      recipient: user._id,
+      type: 'task_stale',
+      workspace: workspace._id,
+      created_at: { $gte: new Date(Date.now() - STALE_AFTER_MS) },
+    });
+    if (recent) return;
+    const one = mine.length === 1;
+    await Notification.create({
+      recipient: user._id,
+      type: 'task_stale',
+      workspace: workspace._id,
+      message: `${mine.length} of your tasks in ${workspace.name} ${one ? 'is overdue or has' : 'are overdue or have'} not moved for a week. Open My Tasks to mark ${one ? 'it' : 'them'} done or confirm you are still on ${one ? 'it' : 'them'}.`,
+    });
+  } catch (err) {
+    console.warn('Could not create stale-task reminder:', err.message);
+  }
+};
+
 const populateTask = (query) =>
   query.populate('assignedTo', 'name email').populate('createdBy', 'name email').populate('meeting', 'title');
 
@@ -104,6 +145,8 @@ export const getWorkspaceTasks = asyncHandler(async (req, res, next) => {
     .populate('meeting', 'title')
     .sort({ created_at: -1 });
 
+  remindAboutStaleTasks(req.user, workspace, tasks);
+
   res.json({ success: true, data: tasks.map(formatTask) });
 });
 
@@ -140,6 +183,24 @@ export const updateTaskStatus = asyncHandler(async (req, res, next) => {
   }
 
   task.status = status;
+  await task.save();
+
+  const populated = await populateTask(Task.findById(task._id));
+  res.json({ success: true, data: formatTask(populated) });
+});
+
+// "Still working on it": records that an open task was looked at, so it is not asked about again for a week
+export const confirmTaskOpen = asyncHandler(async (req, res, next) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) return next(new ErrorResponse('Task not found', 404));
+  const task = await Task.findById(req.params.id);
+  if (!task) return next(new ErrorResponse('Task not found', 404));
+
+  const workspace = await Workspace.findById(task.workspace);
+  if (!canManageTask(task, findMember(workspace, req.user._id), req.user._id)) {
+    return next(new ErrorResponse('Not authorized to update this task', 403));
+  }
+
+  task.checkedAt = new Date();
   await task.save();
 
   const populated = await populateTask(Task.findById(task._id));
@@ -233,5 +294,7 @@ function formatTask(task) {
       ? { id: task.meeting._id.toString(), title: task.meeting.title }
       : null,
     created_at: task.created_at,
+    updated_at: task.updated_at,
+    needsCheck: needsCheck(task),
   };
 }

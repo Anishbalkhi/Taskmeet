@@ -5,6 +5,7 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { getMeetings, getMeetingSeries, getSeriesAdvice, askWorkspace } from "../api/meetingApi";
+import CalendarPanel from "../components/tasks/CalendarPanel";
 import { followThrough, FollowThroughBar, FollowThroughRing, VerdictStamp, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
@@ -289,6 +290,9 @@ const Meetings = () => {
                 )}
             </div>
             {currentWorkspace && !loading && !error && meetings.length > 0 && <AskBox workspaceId={currentWorkspace.id} />}
+            {currentWorkspace && !loading && !error && (
+                <CalendarPanel meetings={meetings} onAddNotes={(event) => openFromNotes({ title: event.title, series: event.recurring ? event.title : "" })} />
+            )}
             {content}
         </div>
     );

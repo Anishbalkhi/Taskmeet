@@ -10,7 +10,7 @@ import {
   removeMember
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
-import { extractMeetingTasks, createMeeting, getMeetings, getMeeting, deleteMeeting, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
+import { extractMeetingTasks, transcribeRecording, createMeeting, getMeetings, getMeeting, deleteMeeting, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
 import { draftFollowUp, seriesAdvice, askWorkspace } from '../controllers/aiController.js';
 import rateLimit from '../middleware/rateLimit.js';
 
@@ -38,6 +38,26 @@ const notesLimit = rateLimit({
   keyBy: (req) => String(req.user._id),
 });
 router.post('/:id/meeting-notes/extract', notesLimit, extractMeetingTasks);
+
+// A recording is sent as the raw file. The AI takes at most 20 MB in one request and the file grows
+// by a third when it is encoded for that, so 14 MB is the most that fits.
+const MAX_RECORDING_MB = 14;
+const readRecording = express.raw({ type: (req) => /^(audio|video)\//i.test(req.headers['content-type'] || ''), limit: `${MAX_RECORDING_MB}mb` });
+const recordingBody = (req, res, next) => readRecording(req, res, (error) => {
+  if (!error) return next();
+  const tooLarge = error.type === 'entity.too.large';
+  res.status(tooLarge ? 413 : 400).json({
+    success: false,
+    message: tooLarge ? `That recording is larger than ${MAX_RECORDING_MB} MB. Use a shorter or more compressed one.` : 'The recording could not be uploaded. Please try again.',
+  });
+});
+const recordingLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'You have uploaded a lot of recordings this hour. Please try again later.',
+  keyBy: (req) => String(req.user._id),
+});
+router.post('/:id/meeting-notes/transcribe', recordingLimit, recordingBody, transcribeRecording);
 
 // Follow-up drafts, verdict advice and questions each cost an AI call too
 const aiLimit = rateLimit({

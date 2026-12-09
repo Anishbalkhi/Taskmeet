@@ -328,7 +328,7 @@ const BoardView = ({ tasks, statuses, showAssignee }) => {
  * Shared list/grid view for My Tasks and Team Tasks.
  * `tasks` is the already-scoped set; filtering by status, assignee and search happens here.
  */
-const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) => {
+const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText, banner = null }) => {
     const navigate = useNavigate();
     const { currentWorkspace, workspaces, loading: workspaceLoading, taskLoading } = useWorkspace();
     const { openCreate, openFromNotes, canChangeStatus } = useTaskActions();
@@ -532,6 +532,8 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
             </div>
 
             {currentWorkspace && !loading && tasks.length > 0 && <SummaryTiles tasks={tasks} />}
+
+            {currentWorkspace && !loading && banner}
 
             {currentWorkspace && (
                 <div className="rounded-lg p-2.5 sm:p-3 mb-4 flex flex-wrap items-center gap-2" style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)" }}>
