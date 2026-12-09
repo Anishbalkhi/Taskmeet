@@ -38,6 +38,13 @@ export const recordingType = (file) => {
 export const transcribeRecording = (workspaceId, file, type) =>
     axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/transcribe`, file, { headers: { "Content-Type": type }, timeout: 200000 });
 
+// One part of a live meeting (about a minute of sound). Comes back empty when nobody spoke.
+export const transcribeLiveChunk = (workspaceId, blob) => {
+    const kind = (blob.type || "").split(";")[0];
+    const type = ["audio/webm", "audio/mp4", "audio/ogg"].includes(kind) ? kind : "audio/webm";
+    return axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/live-part`, blob, { headers: { "Content-Type": type }, timeout: 120000 });
+};
+
 // Reading notes with AI can take a while, so this call gets a longer timeout than the default
 export const extractMeetingTasks = (workspaceId, notes, today) =>
     axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/extract`, { notes, today }, { timeout: 90000 });

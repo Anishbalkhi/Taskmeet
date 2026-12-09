@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "MeetTask Live",
+  "version": "1.0.0",
+  "description": "Click the icon in a meeting tab and MeetTask writes the meeting down, then turns it into tasks.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "offscreen", "activeTab", "storage"],
+  "host_permissions": ["https://meettask-backend.onrender.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "MeetTask: listen to this meeting",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_scripts": [
+    { "matches": ["https://taskmeet-kappa.vercel.app/*"], "js": ["connect.js"], "run_at": "document_start" }
+  ]
+}

@@ -6,7 +6,7 @@ import ErrorResponse from '../utils/ErrorResponse.js';
 import { extractTasksFromNotes } from '../services/meetingNotesService.js';
 import { canTranscribe, transcribeAudio, logAiError } from '../services/aiService.js';
 
-const MAX_NOTES_LENGTH = 20000;
+const MAX_NOTES_LENGTH = 60000;
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
 
 // Reads pasted meeting notes and proposes tasks. Nothing is saved here: the user reviews the
@@ -81,6 +81,8 @@ export const transcribeRecording = asyncHandler(async (req, res, next) => {
 
   try {
     const { text, cutOff } = await transcribeAudio({ buffer: req.body, mimeType });
+    // A quiet minute in a live meeting is normal, not a mistake
+    if (!text && req.livePart) return res.json({ success: true, data: { transcript: '', cutOff: false } });
     if (!text) return next(new ErrorResponse('No speech was found in that recording.', 422));
     res.json({ success: true, data: { transcript: text, cutOff } });
   } catch (error) {

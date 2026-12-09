@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MeetTask Live: set up</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.55 system-ui, sans-serif; margin: 0; background: #f4f4f8; color: #14151c; }
+  main { max-width: 560px; margin: 48px auto; padding: 28px; background: #fff; border-radius: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 26px 0 6px; }
+  p { margin: 6px 0; color: #454757; }
+  ol { padding-left: 20px; color: #454757; }
+  button, a.button { display: inline-block; font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 999px; border: 0; background: #14151c; color: #fff; cursor: pointer; text-decoration: none; }
+  .ok { color: #17663c; font-weight: 600; }
+  .bad { color: #b3261e; font-weight: 600; }
+  .note { font-size: 13px; background: #f4f4f8; padding: 12px; border-radius: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MeetTask Live</h1>
+  <p>Two things to do once. After that, one click in a meeting is all it takes.</p>
+
+  <h2>1. Connect your MeetTask account</h2>
+  <p id="connectState">Checking...</p>
+  <p><a class="button" href="https://taskmeet-kappa.vercel.app/dashboard" target="_blank" rel="noopener">Open MeetTask</a></p>
+  <p>Sign in and pick the workspace the meeting's tasks should go to. Then come back to this page.</p>
+
+  <h2>2. Allow the microphone</h2>
+  <p>So your own voice is written down too, not only the other people's.</p>
+  <p><button id="mic" type="button">Allow microphone</button> <span id="micState"></span></p>
+
+  <h2>In a meeting</h2>
+  <ol>
+    <li>Join the call in a Chrome tab (Google Meet, or Zoom or Teams in the browser).</li>
+    <li>With that tab in front, click the MeetTask icon in the toolbar. A red <strong>REC</strong> badge means it is listening.</li>
+    <li>Click the icon again when the meeting ends. MeetTask opens with what was said, ready to become tasks.</li>
+  </ol>
+
+  <p class="note">Tell the people in the meeting that it is being written down. The sound is sent to MeetTask a minute at a time and turned into text by Google's Gemini; the audio is not kept. Up to 120 minutes per meeting.</p>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

@@ -18,7 +18,7 @@ const steps = [
   {
     title: "Paste the notes",
     text: "Drop in the notes or transcript from any meeting, exactly as you wrote them. Bullets or plain lines both work.",
-    tags: ["Up to 20,000 characters", "Nothing is created yet"],
+    tags: ["Up to 60,000 characters", "Nothing is created yet"],
   },
   {
     title: "Review the tasks",
@@ -249,7 +249,7 @@ const NotesDemo = () => {
 
 const faqs = [
   { q: "Do I need to record the meeting?", a: "No. MeetTask does not join or record calls. You paste the notes you already typed, or a transcript from whatever tool you use. If you only have audio, you can upload a short recording and it is written down for you." },
-  { q: "What kind of notes work?", a: "Bullets or plain lines, up to 20,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
+  { q: "What kind of notes work?", a: "Bullets or plain lines, up to 60,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
   { q: "Are tasks created without asking me?", a: "No. You always see the list first. Rename a task, change its owner, date or priority, untick what you don't need, and only then create them." },
   { q: "What is the follow-through score?", a: "The share of a meeting's action items that are finished. Each meeting has its own page showing the score, the open items and who they are with." },
   { q: "How does it decide a meeting should be cancelled?", a: "Give repeating meetings the same name and MeetTask scores them together. Once there are three, it looks at how many action items got finished: most of them means keep, under a third or no action items at all means cancel, and anything in between means fix. Only owners, admins and managers see the verdict." },

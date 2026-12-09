@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Sparkles, ChevronRight, Loader2 } from "lucide-react";
+import { FileText, Sparkles, ChevronRight, Loader2, Radio } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { getMeetings, getMeetingSeries, getSeriesAdvice, askWorkspace } from "../api/meetingApi";
 import CalendarPanel from "../components/tasks/CalendarPanel";
+import LiveMeeting from "../components/tasks/LiveMeeting";
 import { followThrough, FollowThroughBar, FollowThroughRing, VerdictStamp, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
@@ -154,8 +155,24 @@ const Meetings = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [seriesList, setSeriesList] = useState([]);
+    const [liveOpen, setLiveOpen] = useState(false);
     // Verdicts are for owners, admins and managers
     const canSeeVerdicts = usePermission("deleteAnyTask");
+
+    // The MeetTask Live browser extension hands a finished meeting's transcript to this page.
+    // Saying "ready" lets it know someone is listening; it answers with the transcript, if it has one.
+    useEffect(() => {
+        if (!currentWorkspace) return undefined;   // nowhere to put the tasks yet
+        const receive = (event) => {
+            if (event.source !== window || event.origin !== window.location.origin) return;
+            const data = event.data;
+            if (data?.type !== "meettask:live" || typeof data.notes !== "string" || !data.notes.trim()) return;
+            openFromNotes({ title: typeof data.title === "string" && data.title.trim() ? data.title.slice(0, 120) : "Live meeting", series: "", notes: data.notes });
+        };
+        window.addEventListener("message", receive);
+        window.postMessage({ type: "meettask:ready" }, window.location.origin);
+        return () => window.removeEventListener("message", receive);
+    }, [openFromNotes, currentWorkspace]);
 
     // Tasks grouped by the meeting they came from
     const tasksByMeeting = useMemo(() => {
@@ -283,12 +300,24 @@ const Meetings = () => {
                     <h1 className="text-xl sm:text-2xl font-bold truncate" style={{ color: "var(--text-primary)" }}>Meetings</h1>
                     <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-tertiary)" }}>What each meeting led to, and how much of it got done</p>
                 </div>
-                {currentWorkspace && meetings.length > 0 && (
-                    <button onClick={openFromNotes} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 hover:opacity-90" style={primaryBtn}>
-                        <Sparkles className="w-4 h-4" /> <span className="max-sm:hidden inline">Add meeting notes</span><span className="sm:hidden">Add</span>
-                    </button>
+                {currentWorkspace && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button onClick={() => setLiveOpen(true)} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-hover)]" style={{ border: "1px solid var(--border-primary)", color: "var(--text-primary)" }}>
+                            <Radio className="w-4 h-4" /> <span className="max-sm:hidden inline">Live meeting</span><span className="sm:hidden">Live</span>
+                        </button>
+                        {meetings.length > 0 && (
+                            <button onClick={openFromNotes} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
+                                <Sparkles className="w-4 h-4" /> <span className="max-sm:hidden inline">Add meeting notes</span><span className="sm:hidden">Add</span>
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
+            <LiveMeeting
+                isOpen={liveOpen}
+                onClose={() => setLiveOpen(false)}
+                onDone={({ title, notes }) => { setLiveOpen(false); openFromNotes({ title, series: "", notes }); }}
+            />
             {currentWorkspace && !loading && !error && meetings.length > 0 && <AskBox workspaceId={currentWorkspace.id} />}
             {currentWorkspace && !loading && !error && (
                 <CalendarPanel meetings={meetings} onAddNotes={(event) => openFromNotes({ title: event.title, series: event.recurring ? event.title : "" })} />

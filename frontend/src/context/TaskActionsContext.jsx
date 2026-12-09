@@ -55,7 +55,7 @@ export const TaskActionsProvider = ({ children }) => {
             navigate("/dashboard/create-workspace");
             return;
         }
-        setNotesPreset(preset && typeof preset.title === "string" ? { title: preset.title, series: preset.series || "" } : null);
+        setNotesPreset(preset && typeof preset.title === "string" ? { title: preset.title, series: preset.series || "", notes: typeof preset.notes === "string" ? preset.notes : "" } : null);
         setNotesOpen(true);
     }, [currentWorkspace, navigate, toast]);
 

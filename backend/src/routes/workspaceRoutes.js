@@ -59,6 +59,16 @@ const recordingLimit = rateLimit({
 });
 router.post('/:id/meeting-notes/transcribe', recordingLimit, recordingBody, transcribeRecording);
 
+// A live meeting arrives as one short part a minute, so it gets its own, higher cap: about two hours' worth
+const livePartLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 150,
+  message: 'This account has listened to a lot of live meeting this hour. Please try again later.',
+  keyBy: (req) => String(req.user._id),
+});
+const markLivePart = (req, res, next) => { req.livePart = true; next(); };
+router.post('/:id/meeting-notes/live-part', livePartLimit, recordingBody, markLivePart, transcribeRecording);
+
 // Follow-up drafts, verdict advice and questions each cost an AI call too
 const aiLimit = rateLimit({
   windowMs: 60 * 60 * 1000,

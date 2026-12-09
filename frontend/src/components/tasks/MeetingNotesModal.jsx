@@ -9,7 +9,7 @@ import { extractMeetingTasks, createTask, transcribeRecording, recordingType, MA
 import { createMeeting, getMeetings } from "../../api/meetingApi";
 import { PRIORITY_OPTIONS, getStatus } from "./taskMeta";
 
-const MAX_NOTES = 20000;
+const MAX_NOTES = 60000;
 
 const EXAMPLE = `Weekly sync, Monday
 
@@ -45,7 +45,7 @@ const inputStyle = {
 
 /**
  * Paste meeting notes (or upload a recording to get them), review the tasks found, then create the ones you keep.
- * `preset` names the meeting up front, for one picked from the calendar: { title, series }.
+ * `preset` names the meeting up front, for one picked from the calendar: { title, series }. A live meeting also hands over its transcript as `notes`.
  * The meeting is saved too, so every task links back to it.
  * onCreated(count, allCreated, meetingId) runs after at least one task was created.
  */
@@ -76,7 +76,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     useEffect(() => {
         if (!isOpen) return;
         setStep("notes");
-        setNotes("");
+        setNotes((preset?.notes || "").slice(0, MAX_NOTES));
         setRows([]);
         setError("");
         setBusy(false);
