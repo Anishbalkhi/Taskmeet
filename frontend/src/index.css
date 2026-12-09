@@ -2406,14 +2406,38 @@ li[style*="var(--card-border)"].rounded-xl,
     overflow: visible !important;
 }
 
+/* The summary strip in the app's own colours: one dark anchor tile, then lime, coral and lavender */
 .index-cards > * {
     border-radius: var(--radius-xl);
-    background-color: var(--pastel-lavender) !important;
+    background-color: #1b1d29 !important;
+    --text-primary: #ffffff;
+    --text-secondary: #d5d7e2;
+    --text-tertiary: #b9bccb;
+    --text-muted: #9a9db0;
 }
 
-.index-cards > :nth-child(4n + 2) { background-color: var(--pastel-yellow) !important; }
-.index-cards > :nth-child(4n + 3) { background-color: var(--pastel-pink) !important; }
-.index-cards > :nth-child(4n + 4) { background-color: var(--pastel-mint) !important; }
+[data-theme="dark"] .index-cards > :nth-child(4n + 1) {
+    background-color: #2a2d3d !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.index-cards > :nth-child(4n + 2),
+.index-cards > :nth-child(4n + 3),
+.index-cards > :nth-child(4n + 4) {
+    --text-primary: var(--pastel-ink);
+    --text-secondary: #2c2e3a;
+    --text-tertiary: #454757;
+    --text-muted: #55586a;
+}
+
+.index-cards > :nth-child(4n + 2) { background-color: var(--pastel-lime) !important; }
+
+.index-cards > :nth-child(4n + 3) {
+    background-color: #ffd5cd !important;
+    --tone-red: #b3261e;
+}
+
+.index-cards > :nth-child(4n + 4) { background-color: var(--pastel-lavender) !important; }
 
 /* Task cards on the board and in the grid take turns through the pastel colours */
 li[style*="var(--card-border)"].rounded-xl,
