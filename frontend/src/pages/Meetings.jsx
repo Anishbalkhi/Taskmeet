@@ -109,7 +109,7 @@ const AskBox = ({ workspaceId }) => {
     };
 
     return (
-        <section className="rounded-lg p-4 sm:p-5 mb-4" style={card} aria-labelledby="ask-heading">
+        <section className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Ask" style={card} aria-labelledby="ask-heading">
             <h4 id="ask-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Ask about your tasks and meetings</h4>
             <form onSubmit={submit} className="flex flex-wrap sm:flex-nowrap gap-2 mt-3">
                 <label htmlFor="ask-question" className="sr-only">Your question</label>
@@ -223,7 +223,7 @@ const Meetings = () => {
     } else {
         content = (
             <>
-                <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
+                <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Score" style={card}>
                     <div className="flex items-center gap-4">
                         <FollowThroughRing score={overall} />
                         <div className="min-w-0">

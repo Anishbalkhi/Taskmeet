@@ -77,6 +77,7 @@ const ResetPassword = () => {
 
         <motion.div
           className="rounded-lg p-8"
+          data-tab="New password"
           style={{
             background: 'var(--card-bg)',
             border: '1px solid var(--card-border)',

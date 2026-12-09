@@ -79,7 +79,7 @@ const Header = () => {
                         aria-haspopup="menu"
                         aria-expanded={isWsOpen}
                         aria-label={`Current workspace: ${currentWorkspace?.name || "none"}. Switch workspace`}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-colors text-sm font-medium"
+                        className="label-holder flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-colors text-sm font-medium"
                         style={{ color: 'var(--text-secondary)', background: 'transparent' }}
                         onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
                         onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}

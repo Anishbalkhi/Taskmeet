@@ -2335,3 +2335,270 @@ button[style*="background: var(--accent-secondary)"]:active:not(:disabled) {
 
 /* Search boxes that draw their own clear button */
 .no-native-clear::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+
+
+/* ==========================================
+   FILING KIT
+   Office-stationery details used across the app: folder tabs, index cards,
+   dotted paper, a paperclip, highlighter marks and typed labels.
+   ========================================== */
+
+:root {
+    /* Card-stock colours. They are objects, not surfaces, so they stay the same in both themes
+       and always carry dark ink. */
+    --file-mustard: #dccb5c;
+    --file-pink: #f3c3cf;
+    --file-sky: #bfdcee;
+    --file-sage: #b9c7a2;
+    --file-sand: #ecd3a4;
+    --file-orange: #f5a653;
+    --file-red: #c8323a;
+    --file-ink: #14141f;
+    --hl: #dcf25a;
+    --paper-dot: color-mix(in srgb, var(--text-primary) 17%, transparent);
+}
+
+[data-theme="dark"] {
+    --hl: color-mix(in srgb, #dcf25a 34%, transparent);
+    --paper-dot: color-mix(in srgb, var(--text-primary) 11%, transparent);
+}
+
+/* Dotted notebook paper behind every signed-in page */
+#main-content {
+    background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.5px);
+    background-size: 20px 20px;
+}
+
+/* Typed labels: small capitals look like they came off a typewriter */
+.uppercase.tracking-wide,
+.uppercase.tracking-wider,
+.uppercase.tracking-widest,
+th {
+    font-family: var(--font-mono);
+}
+
+/* Highlighter swipe */
+.hl,
+#main-content h1 {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 0.3em;
+    margin-left: -0.3em;
+    background-image: linear-gradient(transparent 56%, var(--hl) 56%, var(--hl) 94%, transparent 94%);
+    border-radius: 2px;
+}
+
+#main-content h1 {
+    padding: 0;
+    margin-left: 0;
+}
+
+.hl {
+    display: inline;
+    margin-left: 0;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+/* ---- Folder tabs ----
+   Every panel is a file folder: a small tab sticks up from its top edge.
+   Give the panel a data-tab="..." to print a label on the tab. Panels that clip
+   their contents, and the small cards inside a board, are left alone. */
+:is(div, section, details, form)[style*="var(--card-border)"]:is(.rounded-xl, .rounded-lg, .rounded-2xl):not(.overflow-hidden):not([draggable]):not(.no-tab) {
+    position: relative;
+    margin-top: 1.1rem;
+}
+
+:is(div, section, details, form)[style*="var(--card-border)"]:is(.rounded-xl, .rounded-lg, .rounded-2xl):not(.overflow-hidden):not([draggable]):not(.no-tab)::before {
+    content: attr(data-tab);
+    position: absolute;
+    left: 6%;
+    bottom: calc(100% + 2px);
+    box-sizing: border-box;
+    min-width: 5.25rem;
+    min-height: 0.75rem;
+    padding: 0 0.75rem;
+    border: 2px solid var(--card-border);
+    border-bottom: 0;
+    border-radius: 9px 9px 0 0;
+    background: var(--tab-color, var(--file-mustard));
+    color: var(--file-ink);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1.1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* A run of folders looks like a drawer of dividers: each tab sits further along, in the next colour */
+:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 2) { --tab-color: var(--file-pink); }
+:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 3) { --tab-color: var(--file-sky); }
+:is(div, section, details, form)[style*="var(--card-border)"]:nth-of-type(4n + 4) { --tab-color: var(--file-sage); }
+
+details[style*="var(--card-border)"]:nth-of-type(4n + 2)::before { left: 29% !important; }
+details[style*="var(--card-border)"]:nth-of-type(4n + 3)::before { left: 52% !important; }
+details[style*="var(--card-border)"]:nth-of-type(4n + 4)::before { left: 72% !important; }
+
+/* Dividers need a little room for the tab above them */
+details[style*="var(--card-border)"] + details[style*="var(--card-border)"] {
+    margin-top: 1.4rem;
+}
+
+/* ---- Index cards ---- */
+
+/* The summary strip is four coloured cards with typed figures */
+.index-cards {
+    gap: 0.75rem !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0.25rem 0.25rem 0.5rem;
+}
+
+.index-cards > * {
+    --text-primary: var(--file-ink);
+    --text-secondary: #2b2c3c;
+    --text-tertiary: #3a3b4f;
+    --text-muted: #4a4b60;
+    --tone-red: #9c1620;
+    --border-primary: color-mix(in srgb, var(--file-ink) 25%, transparent);
+    border: 2px solid var(--card-border);
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 var(--card-border);
+    font-family: var(--font-mono);
+    background-color: var(--file-orange) !important;
+    background-image: repeating-linear-gradient(transparent 0 1.55rem, color-mix(in srgb, var(--file-ink) 13%, transparent) 1.55rem calc(1.55rem + 1px));
+}
+
+.index-cards > :nth-child(4n + 1) { transform: rotate(-0.8deg); }
+.index-cards > :nth-child(4n + 2) { background-color: var(--file-pink) !important; transform: rotate(0.6deg); }
+.index-cards > :nth-child(4n + 3) { background-color: var(--file-mustard) !important; transform: rotate(-0.4deg); }
+.index-cards > :nth-child(4n + 4) { background-color: var(--file-sky) !important; transform: rotate(0.9deg); }
+
+/* Task cards on the board and in the grid: ruled cards with a coloured header band */
+li[style*="var(--card-border)"].rounded-xl,
+[draggable][style*="var(--card-border)"] {
+    border-radius: 4px !important;
+    border-top: 7px solid var(--file-mustard) !important;
+    background-image: repeating-linear-gradient(transparent 0 1.6rem, color-mix(in srgb, var(--tone-blue) 16%, transparent) 1.6rem calc(1.6rem + 1px));
+}
+
+li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 2),
+[draggable][style*="var(--card-border)"]:nth-child(4n + 2) { border-top-color: var(--file-pink) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 3),
+[draggable][style*="var(--card-border)"]:nth-child(4n + 3) { border-top-color: var(--file-sky) !important; }
+li[style*="var(--card-border)"].rounded-xl:nth-child(4n + 4),
+[draggable][style*="var(--card-border)"]:nth-child(4n + 4) { border-top-color: var(--file-orange) !important; }
+
+/* ---- Paperclip ---- */
+.clipped {
+    position: relative;
+}
+
+.clipped::after {
+    content: "";
+    position: absolute;
+    top: -18px;
+    right: 72px;
+    width: 20px;
+    height: 52px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 52' fill='none' stroke='%238b8f9c' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M14.5 12v27a5 5 0 0 1-10 0V9.5a7 7 0 0 1 14 0V40'/%3E%3C/svg%3E") no-repeat center / contain;
+    transform: rotate(6deg);
+    pointer-events: none;
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.25));
+}
+
+/* ---- Drawer tabs in the side menu ---- */
+aside[aria-label="Main navigation"] a[aria-current="page"] {
+    margin-right: -0.75rem;
+    border: 2px solid var(--text-primary);
+    border-right: 0;
+    border-radius: 9px 0 0 9px;
+    background: var(--file-mustard) !important;
+    color: var(--file-ink) !important;
+}
+
+nav[aria-label="Main navigation"] a[aria-current="page"] {
+    border: 2px solid var(--text-primary);
+    border-bottom: 0;
+    border-radius: 9px 9px 0 0;
+    background: var(--file-mustard);
+}
+
+nav[aria-label="Main navigation"] a[aria-current="page"] * {
+    color: var(--file-ink) !important;
+}
+
+/* ---- Divider tabs for tab bars ---- */
+[role="tablist"] {
+    gap: 0.375rem !important;
+    align-items: flex-end;
+}
+
+[role="tab"] {
+    padding: 0.5rem 0.9rem !important;
+    border: 2px solid var(--text-primary) !important;
+    border-bottom: 0 !important;
+    border-radius: 9px 9px 0 0;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary) !important;
+    font-family: var(--font-mono);
+    font-size: 0.75rem !important;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+[role="tab"]:nth-child(3n + 1)[aria-selected="true"] { background: var(--file-mustard); }
+[role="tab"]:nth-child(3n + 2)[aria-selected="true"] { background: var(--file-pink); }
+[role="tab"]:nth-child(3n + 3)[aria-selected="true"] { background: var(--file-sky); }
+
+[role="tab"][aria-selected="true"] {
+    padding-top: 0.75rem !important;
+    color: var(--file-ink) !important;
+}
+
+/* ---- Label holder, like the card slot on a filing drawer ---- */
+.label-holder {
+    border: 2px solid var(--text-primary) !important;
+    border-radius: 4px !important;
+    background: var(--bg-elevated) !important;
+    box-shadow: inset 0 0 0 3px var(--bg-tertiary), 2px 2px 0 var(--text-primary);
+    font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .index-cards > * {
+        transition: transform 0.15s ease;
+    }
+
+    .index-cards > :hover {
+        transform: rotate(0deg) translateY(-2px);
+    }
+}
+
+/* Landing page cards are folders too */
+.retro .retro-card:not(.overflow-hidden):not(.rounded-tl-none) {
+    position: relative;
+}
+
+.retro .retro-card:not(.overflow-hidden):not(.rounded-tl-none)::before {
+    content: "";
+    position: absolute;
+    left: 7%;
+    bottom: calc(100% + 2px);
+    width: 5.5rem;
+    height: 0.8rem;
+    border: 2px solid var(--text-primary);
+    border-bottom: 0;
+    border-radius: 9px 9px 0 0;
+    background: var(--file-mustard);
+    pointer-events: none;
+}
+
+.retro .retro-card:nth-child(4n + 2)::before { background: var(--file-pink); left: 30%; }
+.retro .retro-card:nth-child(4n + 3)::before { background: var(--file-sky); left: 52%; }
+.retro .retro-card:nth-child(4n + 4)::before { background: var(--file-sage); left: 18%; }

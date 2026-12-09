@@ -83,6 +83,7 @@ const Login = () => {
 
         <motion.div
           className="rounded-lg p-8"
+          data-tab="Log in"
           style={{
             background: 'var(--card-bg)',
             border: '1px solid var(--card-border)',

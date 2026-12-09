@@ -225,7 +225,7 @@ const SummaryTiles = ({ tasks }) => {
     ];
     return (
         <div
-            className="grid grid-cols-2 lg:grid-cols-4 rounded-lg overflow-hidden mb-4"
+            className="index-cards grid grid-cols-2 lg:grid-cols-4 rounded-lg overflow-hidden mb-4"
             style={{ gap: "1px", background: "var(--card-border)", border: "1px solid var(--card-border)" }}
             role="group"
             aria-label="Task summary"
@@ -429,7 +429,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText }) 
         );
     } else if (viewMode === "list") {
         content = (
-            <div className="rounded-xl" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
+            <div className="rounded-xl" data-tab="Tasks" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
                 <div
                     className={`max-lg:hidden grid gap-3 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide rounded-t-xl ${showAssignee ? "grid-cols-[minmax(0,1fr)_140px_130px_90px_120px_36px]" : "grid-cols-[minmax(0,1fr)_130px_90px_120px_36px]"}`}
                     style={{ background: "var(--bg-tertiary)", borderBottom: "1px solid var(--border-primary)", color: "var(--text-tertiary)" }}

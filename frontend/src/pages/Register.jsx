@@ -65,6 +65,7 @@ const Register = () => {
 
         <motion.div
           className="rounded-lg p-8"
+          data-tab="Sign up"
           style={{
             background: 'var(--card-bg)',
             border: '1px solid var(--card-border)',

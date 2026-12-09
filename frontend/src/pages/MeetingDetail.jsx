@@ -225,7 +225,7 @@ const MeetingDetail = () => {
                 )}
             </div>
 
-            <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
+            <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Score" style={card}>
                 <div className="flex items-center gap-4">
                     <FollowThroughRing score={score} />
                     <div className="min-w-0">
@@ -261,7 +261,7 @@ const MeetingDetail = () => {
             </div>
 
             {followUp && (
-                <div className="rounded-lg p-4 sm:p-5 mb-4" style={card}>
+                <div className="rounded-lg p-4 sm:p-5 mb-4 clipped" data-tab="Follow-up" style={card}>
                     <div className="flex items-center justify-between gap-3 mb-2">
                         <label htmlFor="follow-up-text" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>Follow-up message</label>
                         <button type="button" onClick={() => setFollowUp(null)} aria-label="Close follow-up" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
@@ -288,7 +288,7 @@ const MeetingDetail = () => {
             )}
 
             {(meeting.summary || meeting.decisions?.length > 0) && (
-                <div className="rounded-lg p-4 sm:p-5 mb-4 space-y-4" style={card}>
+                <div className="rounded-lg p-4 sm:p-5 mb-4 space-y-4" data-tab="Summary" style={card}>
                     {meeting.summary && (
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Summary</p>
@@ -337,7 +337,7 @@ const MeetingDetail = () => {
             )}
 
             {meeting.notes && (
-                <details className="rounded-xl" style={card}>
+                <details className="rounded-xl clipped" data-tab="Notes" style={card}>
                     <summary className="px-4 py-3 text-sm font-semibold cursor-pointer" style={{ color: "var(--text-secondary)" }}>Original notes</summary>
                     <pre className="px-4 pb-4 text-sm whitespace-pre-wrap" style={{ color: "var(--text-tertiary)", fontFamily: "inherit", overflowWrap: "anywhere" }}>{meeting.notes}</pre>
                 </details>
