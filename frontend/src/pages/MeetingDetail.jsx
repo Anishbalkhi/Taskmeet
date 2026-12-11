@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
-import { getMeeting, getMeetings, deleteMeeting, updateMeetingSeries, draftFollowUp } from "../api/meetingApi";
+import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeetingSeries, draftFollowUp } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -28,6 +28,7 @@ const MeetingDetail = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [deleting, setDeleting] = useState(false);
+    const [deletingNotes, setDeletingNotes] = useState(false);
     const [allMeetings, setAllMeetings] = useState([]);
     const [editingSeries, setEditingSeries] = useState(false);
     const [seriesDraft, setSeriesDraft] = useState("");
@@ -128,6 +129,26 @@ const MeetingDetail = () => {
         .values()].sort((a, b) => (a.person ? 0 : 1) - (b.person ? 0 : 1) || b.count - a.count);
 
     const canDelete = meeting && (canManage || String(meeting.createdBy?.id || "") === String(user?.id || ""));
+
+    const handleDeleteNotes = async () => {
+        const ok = await confirm({
+            title: "Delete these notes?",
+            message: "The notes text will be removed for good. The meeting, its summary and its tasks stay.",
+            confirmLabel: "Delete notes",
+            danger: true,
+        });
+        if (!ok) return;
+        setDeletingNotes(true);
+        try {
+            await deleteMeetingNotes(currentWorkspace.id, meetingId);
+            setMeeting((prev) => (prev ? { ...prev, notes: "" } : prev));
+            toast("Notes deleted.");
+        } catch (err) {
+            toast(err.response?.data?.message || "Could not delete the notes.", "error");
+        } finally {
+            setDeletingNotes(false);
+        }
+    };
 
     const handleDelete = async () => {
         const ok = await confirm({
@@ -358,6 +379,13 @@ const MeetingDetail = () => {
                 <details className="rounded-xl clipped" data-tab="Notes" style={card}>
                     <summary className="px-4 py-3 text-sm font-semibold cursor-pointer" style={{ color: "var(--text-secondary)" }}>Original notes</summary>
                     <pre className="px-4 pb-4 text-sm whitespace-pre-wrap" style={{ color: "var(--text-tertiary)", fontFamily: "inherit", overflowWrap: "anywhere" }}>{meeting.notes}</pre>
+                    {canDelete && (
+                        <div className="px-4 pb-4">
+                            <button type="button" onClick={handleDeleteNotes} disabled={deletingNotes} className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                <Trash2 className="w-4 h-4" /> {deletingNotes ? "Deleting…" : "Delete these notes"}
+                            </button>
+                        </div>
+                    )}
                 </details>
             )}
         </div>

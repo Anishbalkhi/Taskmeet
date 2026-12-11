@@ -42,6 +42,8 @@ const tiles = [
 const wideTiles = [
   { title: "Unlimited workspaces and tasks", text: "Give each team its own workspace and invite people by email." },
   { title: "Light and dark mode", text: "Works on phones, tablets and laptops, in whichever theme you prefer." },
+  { title: "No bot joins your call", text: "Live meetings are heard from your own browser tab. Nobody extra appears in the meeting." },
+  { title: "MeetTask keeps no audio", text: "Sound is turned into text a minute at a time and only the text is saved. Delete a meeting's notes whenever you like." },
 ];
 
 const plans = [
@@ -248,7 +250,8 @@ const NotesDemo = () => {
 };
 
 const faqs = [
-  { q: "Do I need to record the meeting?", a: "No. MeetTask does not join or record calls. You paste the notes you already typed, or a transcript from whatever tool you use. If you only have audio, you can upload a short recording and it is written down for you." },
+  { q: "Do I need to record the meeting?", a: "No. Paste the notes you already typed, or a transcript from whatever tool you use. If you only have audio, upload a short recording, or let MeetTask listen to a live call from your own browser tab. No bot joins the call." },
+  { q: "What happens to the audio?", a: "MeetTask does not save it. The sound is passed to Google's Gemini to be turned into text, and only the text is kept. You can delete a meeting's notes from its page at any time. Tell everyone in the meeting before you start listening." },
   { q: "What kind of notes work?", a: "Bullets or plain lines, up to 60,000 characters. A line like \"Send the proposal by Friday\" becomes a task with a due date, and if a line names someone in your workspace the task is given to them." },
   { q: "Are tasks created without asking me?", a: "No. You always see the list first. Rename a task, change its owner, date or priority, untick what you don't need, and only then create them." },
   { q: "What is the follow-through score?", a: "The share of a meeting's action items that are finished. Each meeting has its own page showing the score, the open items and who they are with." },
@@ -510,6 +513,7 @@ const Home = () => {
           <div className="flex items-center gap-6">
             <a href="#how" className="py-2 hover:underline underline-offset-4">How it works</a>
             <a href="#pricing" className="py-2 hover:underline underline-offset-4">Pricing</a>
+            <Link to="/privacy" className="py-2 hover:underline underline-offset-4">Privacy</Link>
             {token
               ? <Link to="/dashboard" className="py-2 hover:underline underline-offset-4">Dashboard</Link>
               : <Link to="/login" className="py-2 hover:underline underline-offset-4">Log in</Link>}

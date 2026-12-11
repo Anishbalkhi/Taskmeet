@@ -18,6 +18,7 @@ import MeetingDetail from "../pages/MeetingDetail";
 import ProtectedRoute from "../components/layout/ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
 import NotFound from "../pages/NotFound";
+import Privacy from "../pages/Privacy";
 
 // New pages start at the top instead of keeping the previous page's scroll position
 const ScrollToTop = () => {
@@ -35,6 +36,7 @@ const AppRoutes = () => {
     <Routes>
 
       <Route path="/" element={<Home />} />
+      <Route path="/privacy" element={<Privacy />} />
 
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />

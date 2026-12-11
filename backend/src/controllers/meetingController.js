@@ -199,6 +199,22 @@ export const deleteMeeting = asyncHandler(async (req, res, next) => {
   res.json({ success: true, message: 'Meeting deleted. Its tasks were kept.' });
 });
 
+// Removes only the notes text (for example a live meeting's transcript). The meeting, its summary,
+// its decisions and its tasks stay.
+export const deleteMeetingNotes = asyncHandler(async (req, res, next) => {
+  const { meeting, requester } = await loadMeeting(req, next);
+  if (!meeting) return;
+
+  const isCreator = String(meeting.createdBy?._id) === String(req.user._id);
+  if (!isCreator && !MANAGER_ROLES.includes(requester.role)) {
+    return next(new ErrorResponse('Only the person who added this meeting, admins and managers can delete its notes', 403));
+  }
+
+  meeting.notes = '';
+  await meeting.save();
+  res.json({ success: true, message: 'Notes deleted.' });
+});
+
 /* ---------- repeating meetings and their verdict ---------- */
 
 const MIN_MEETINGS = 3;     // a series needs this many meetings before it gets a verdict

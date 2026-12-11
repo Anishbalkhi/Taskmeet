@@ -26,5 +26,9 @@ export const getMeetingSeries = (workspaceId) =>
 export const updateMeetingSeries = (workspaceId, meetingId, series) =>
     axiosClient.patch(`/workspaces/${workspaceId}/meetings/${meetingId}`, { series });
 
+// Removes only the notes text. The meeting, its summary and its tasks stay.
+export const deleteMeetingNotes = (workspaceId, meetingId) =>
+    axiosClient.delete(`/workspaces/${workspaceId}/meetings/${meetingId}/notes`);
+
 export const deleteMeeting = (workspaceId, meetingId) =>
     axiosClient.delete(`/workspaces/${workspaceId}/meetings/${meetingId}`);
