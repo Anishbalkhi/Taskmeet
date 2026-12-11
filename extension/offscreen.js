@@ -15,6 +15,43 @@ let knownName = '';   // the person's name can arrive before listening has fully
 
 const defaultTitle = () => `Meeting on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
+// Kept by the background page in case Chrome closes before the meeting is ended
+const saveProgress = (s) => chrome.runtime.sendMessage({ target: 'background', type: 'progress', notes: s.transcript }).catch(() => {});
+
+// ---- tasks spotted so far ----
+const TASKS_EVERY_MS = 60000;   // each look costs an AI request, so not more than once a minute
+
+const spotTasks = async () => {
+  const s = session;
+  if (!s) return { problem: 'MeetTask is not listening.' };
+  if (!s.transcript.trim()) return { tasks: [], note: 'Nothing has been written down yet. The first part takes about 20 seconds.' };
+  if (s.spotted && (s.spotted.from === s.transcript || Date.now() - s.spotted.at < TASKS_EVERY_MS)) return s.spotted.result;
+  const headers = { Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' };
+  try {
+    if (!s.members) {
+      const list = await fetch(`${s.api}/workspaces/${s.workspaceId}/members`, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      s.members = new Map((list?.data || []).map((m) => [String(m.id), String(m.name || '')]));
+    }
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const from = s.transcript;
+    const res = await fetch(`${s.api}/workspaces/${s.workspaceId}/meeting-notes/extract`, { method: 'POST', headers, body: JSON.stringify({ notes: from, today }) });
+    const body = await res.json().catch(() => null);
+    if (res.status === 429) return { problem: 'Too many looks this hour. The full list is still made when the meeting ends.' };
+    if (!res.ok) return { problem: body?.message || 'Could not look for tasks just now.' };
+    const tasks = (body?.data?.tasks || []).slice(0, 20).map((t) => ({
+      title: String(t.title || '').slice(0, 140),
+      owner: t.assignedTo ? (s.members.get(String(t.assignedTo)) || '') : '',
+      due: t.dueDate ? String(t.dueDate).slice(0, 10) : '',
+    })).filter((t) => t.title);
+    const result = { tasks, note: tasks.length ? '' : 'No tasks heard yet.' };
+    s.spotted = { from, at: Date.now(), result };
+    return result;
+  } catch {
+    return { problem: 'Could not reach MeetTask just now.' };
+  }
+};
+
 const pause2s = () => new Promise((resolve) => setTimeout(resolve, 2500));
 
 const sendPart = (blob, loud, channel, who = []) => {
@@ -55,6 +92,7 @@ const sendPart = (blob, loud, channel, who = []) => {
       // Each part says who it came from, so tasks can be given to the right person
       if (text) {
         s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${withNames(text, who, channel.label)}`;
+        saveProgress(s);
         channel.written += 1;
         if (who.length) channel.named += 1;
       } else {
@@ -292,7 +330,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'note' && session && !session.ending) {
     const s = session;
     const text = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    if (text) s.queue = s.queue.then(() => { s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}Note typed by ${s.me}: ${text}`; });
+    if (text) s.queue = s.queue.then(() => { s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}Note typed by ${s.me}: ${text}`; saveProgress(s); });
   }
   // From the meeting page itself: whose tile shows them speaking right now
   if (message.type === 'speakers') {
@@ -300,6 +338,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (session && !session.ending) noteSpeakers(session, message.names);
     sendResponse(Boolean(session && !session.ending));   // false tells the page to stop watching
     return;
+  }
+  // The pop-up asks which tasks have been heard so far
+  if (message.type === 'tasks') {
+    if (sender.id !== chrome.runtime.id || sender.tab) return;
+    spotTasks().then(sendResponse);
+    return true;   // the answer comes later
   }
   // The pop-up asks how it is going: sound levels and the last things heard
   if (message.type === 'status') {

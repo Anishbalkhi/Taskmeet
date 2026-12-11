@@ -27,10 +27,40 @@ const reset = async (problem = '') => {
   if (await hasOffscreen()) await chrome.offscreen.closeDocument().catch(() => {});
 };
 
-// The state can be left over if Chrome was closed in the middle of a meeting
+// ---- recent meetings: a transcript is kept here so closing a tab never loses it ----
+const HISTORY_MAX = 5;
+
+const remember = async (entry) => {
+  const { history = [] } = await chrome.storage.local.get('history');
+  await chrome.storage.local.set({ history: [{ id: String(Date.now()), at: Date.now(), ...entry }, ...history].slice(0, HISTORY_MAX) });
+};
+
+const openInMeetTask = async (title, notes, workspace) => {
+  await chrome.storage.local.set({ handoff: { title, notes, at: Date.now() } });
+  // The website opens this workspace before it shows the notes
+  await chrome.tabs.create({ url: `${APP}/dashboard/meetings${/^[a-f0-9]{24}$/.test(workspace || '') ? `?workspace=${workspace}` : ''}` });
+};
+
+const reopen = async (id) => {
+  const { history = [] } = await chrome.storage.local.get('history');
+  const entry = history.find((h) => h.id === id);
+  if (entry) await openInMeetTask(entry.title, entry.notes, entry.workspace);
+};
+
+const forget = async (id) => {
+  const { history = [] } = await chrome.storage.local.get('history');
+  await chrome.storage.local.set({ history: history.filter((h) => h.id !== id) });
+};
+
+// The state can be left over if Chrome was closed in the middle of a meeting.
+// Whatever had been written down by then is kept as a recent meeting.
 const sync = async () => {
   const state = await getState();
-  if (state.phase !== 'idle' && !(await hasOffscreen())) await reset();
+  if (state.phase === 'idle' || (await hasOffscreen())) return;
+  const { draft, saveTo, workspaceId } = await chrome.storage.local.get(['draft', 'saveTo', 'workspaceId']);
+  if (draft?.notes) await remember({ title: state.title || 'Meeting that was cut short', notes: draft.notes, workspace: saveTo || workspaceId || '' });
+  await chrome.storage.local.remove('draft');
+  await reset(draft?.notes ? 'The last meeting was cut short. What was heard is under Recent meetings.' : '');
 };
 
 // Runs inside the meeting page. Best effort: reads the names shown on a Google Meet call.
@@ -204,7 +234,18 @@ const stop = async (fromTabId) => {
   return undefined;
 };
 
-const fromPopup = { 'ui-sync': sync, 'ui-start': (m) => start(m.tabId), 'ui-pause': pause, 'ui-resume': resume, 'ui-stop': (m) => stop(m.tabId) };
+const fromPopup = {
+  'ui-sync': sync, 'ui-start': (m) => start(m.tabId), 'ui-pause': pause, 'ui-resume': resume, 'ui-stop': (m) => stop(m.tabId),
+  'ui-reopen': (m) => reopen(String(m.id)), 'ui-forget': (m) => forget(String(m.id)),
+};
+
+// Keyboard shortcut: pause or carry on without opening the pop-up
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== 'toggle-pause') return;
+  const state = await getState();
+  if (state.phase === 'listening') await pause();
+  else if (state.phase === 'paused') await resume();
+});
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'background') return undefined;
@@ -239,6 +280,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  // From the Google Meet page: should it remind the person that MeetTask is not listening?
+  if (message.type === 'meet-joined') {
+    if (!sender.tab || !(sender.url || '').startsWith('https://meet.google.com/')) return undefined;
+    Promise.all([getState(), chrome.storage.local.get(['token', 'workspaceId', 'saveTo']), chrome.commands.getAll()]).then(([state, stored, commands]) => {
+      sendResponse({
+        listening: state.phase !== 'idle',
+        connected: Boolean(stored.token && (stored.saveTo || stored.workspaceId)),
+        shortcut: commands.find((c) => c.name === '_execute_action')?.shortcut || '',
+      });
+    });
+    return true;
+  }
+
+  // From the listener, each time more has been written down: kept in case Chrome closes mid-meeting
+  if (message.type === 'progress') {
+    if (sender.id !== chrome.runtime.id || sender.tab) return undefined;
+    if (typeof message.notes === 'string') chrome.storage.local.set({ draft: { notes: message.notes.slice(0, 60000), at: Date.now() } });
+    return undefined;
+  }
+
   // From the listener, when the meeting has ended (by hand, or by itself)
   if (message.type === 'finished') {
     if (sender.id !== chrome.runtime.id) return undefined;
@@ -251,9 +312,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { saveTo, workspaceId, people = [] } = await chrome.storage.local.get(['saveTo', 'workspaceId', 'people']);
       const workspace = saveTo || workspaceId || '';
       const notes = people.length ? `People in the call: ${people.join(', ')}\n${message.notes}` : message.notes;
-      await chrome.storage.local.set({ handoff: { title: named || message.title, notes, at: Date.now() } });
-      // The website opens this workspace before it shows the notes
-      chrome.tabs.create({ url: `${APP}/dashboard/meetings${/^[a-f0-9]{24}$/.test(workspace) ? `?workspace=${workspace}` : ''}` });
+      await chrome.storage.local.remove('draft');
+      await remember({ title: named || message.title, notes, workspace });
+      await openInMeetTask(named || message.title, notes, workspace);
     })();
   }
   return undefined;

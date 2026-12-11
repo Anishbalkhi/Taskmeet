@@ -32,7 +32,9 @@ const sections = [
     items: [
       "It keeps your MeetTask sign-in and chosen workspace inside your own browser, so it can send meeting sound to your MeetTask account.",
       "It listens only to the tab you start it on, only after you press Start, and it stops when you end the meeting, close the tab, or the call goes quiet.",
-      "On Google Meet it reads the names shown on the call, so tasks can be given to the right person. Those names go into your meeting notes and nowhere else.",
+      "On Google Meet it reads the names shown on the call and whose tile shows them speaking, so each person's words and tasks carry their name. Those names go into your meeting notes and nowhere else.",
+      "On Google Meet it can show a small reminder when you are in a call and it is not listening. Showing the reminder reads nothing from the call.",
+      "It keeps the text of your last five meetings inside your own browser, so a transcript is not lost if a tab is closed. You can remove any of them from the extension's pop-up.",
       "It does not read your other tabs or your browsing history.",
     ],
   },

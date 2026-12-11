@@ -28,8 +28,54 @@ const lastMeeting = (last) => {
   return `Last meeting, in parts. ${side('The call', last.call)}. ${side('You', last.you)}.${named}`;
 };
 
+// The shortcuts as Chrome really set them: it leaves one out when another extension already uses the keys
+chrome.commands.getAll().then((commands) => {
+  const key = (name) => commands.find((c) => c.name === name)?.shortcut || '';
+  const open = key('_execute_action');
+  const pauseKey = key('toggle-pause');
+  const parts = [];
+  if (open) parts.push(`${open} opens this`);
+  if (pauseKey) parts.push(`${pauseKey} pauses`);
+  $('keys').textContent = parts.length === 2 ? `Shortcuts: ${parts.join(', ')}.`
+    : `${parts.length ? `Shortcut: ${parts[0]}. ` : ''}Set ${open ? 'a pause shortcut' : 'shortcuts'} at chrome://extensions/shortcuts.`;
+  $('keys').hidden = false;
+}).catch(() => {});
+
+// Transcripts of the last few meetings, kept in this browser so none is lost
+const showRecent = (history) => {
+  const list = Array.isArray(history) ? history : [];
+  const key = list.map((h) => h.id).join(',');
+  $('recent').hidden = !list.length;
+  if ($('recentList').dataset.shown === key) return;
+  $('recentList').dataset.shown = key;
+  $('recentList').textContent = '';
+  list.forEach((h) => {
+    const item = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = h.title || 'Meeting';
+    const when = document.createElement('small');
+    when.textContent = new Date(h.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    text.append(when);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'quiet';
+    open.textContent = 'Open';
+    open.setAttribute('aria-label', `Open ${h.title || 'meeting'} in MeetTask`);
+    open.addEventListener('click', () => send('ui-reopen', { id: h.id }));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'quiet';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${h.title || 'meeting'} from this list`);
+    remove.addEventListener('click', () => send('ui-forget', { id: h.id }));
+    item.append(text, open, remove);
+    $('recentList').append(item);
+  });
+};
+
 const render = async () => {
-  const stored = await chrome.storage.local.get(['state', 'problem', 'token', 'workspaceId', 'saveTo', 'last']);
+  const stored = await chrome.storage.local.get(['state', 'problem', 'token', 'workspaceId', 'saveTo', 'last', 'history']);
+  showRecent(stored.history);
   state = stored.state || { phase: 'idle' };
   const connected = Boolean(stored.token && (stored.saveTo || stored.workspaceId));
   const active = state.phase === 'listening' || state.phase === 'paused';
@@ -147,6 +193,35 @@ const poll = async () => {
   heard.hidden = !lines.length;
 };
 setInterval(poll, 600);
+
+// Tasks MeetTask has heard so far in this meeting
+$('spot').addEventListener('click', async () => {
+  $('spot').disabled = true;
+  $('spot').textContent = 'Looking...';
+  let result = null;
+  try {
+    result = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'tasks' });
+  } catch {
+    result = { problem: 'MeetTask is not listening.' };
+  }
+  $('spot').disabled = false;
+  $('spot').textContent = 'Tasks heard so far';
+  const tasks = Array.isArray(result?.tasks) ? result.tasks : [];
+  $('spotNote').textContent = result?.problem || result?.note || '';
+  $('spotNote').hidden = !$('spotNote').textContent;
+  $('spotList').textContent = '';
+  tasks.forEach((t) => {
+    const item = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = t.title;
+    const detail = document.createElement('small');
+    detail.textContent = [t.owner || 'No owner yet', t.due ? `due ${t.due}` : 'no date'].join(', ');
+    text.append(detail);
+    item.append(text);
+    $('spotList').append(item);
+  });
+  $('spotList').hidden = !tasks.length;
+});
 
 $('noteForm').addEventListener('submit', async (event) => {
   event.preventDefault();

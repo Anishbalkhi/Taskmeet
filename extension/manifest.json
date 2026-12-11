@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MeetTask Live",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Click the icon in a meeting tab and MeetTask writes the meeting down, then turns it into tasks.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -40,6 +40,29 @@
         "connect.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "meet.js"
+      ],
+      "run_at": "document_idle"
     }
-  ]
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Open MeetTask Live"
+    },
+    "toggle-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Pause or carry on listening"
+    }
+  }
 }
