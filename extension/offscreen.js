@@ -11,6 +11,7 @@ const ALL_QUIET_STOP_MS = 3 * 60000;     // nothing from the call or the microph
 const CALL_QUIET_STOP_MS = 10 * 60000;   // nothing from the call itself: you have most likely left it
 
 let session = null;
+let knownName = '';   // the person's name can arrive before listening has fully begun
 
 const defaultTitle = () => `Meeting on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
@@ -50,7 +51,7 @@ const sendPart = (blob, loud, channel) => {
         channel.lost += 1;
         return undefined;
       }
-      const text = ((await res.json())?.data?.transcript || '').trim();
+      const text = oneSpeaker(((await res.json())?.data?.transcript || '').trim());
       // Each part says who it came from, so tasks can be given to the right person
       if (text) {
         s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${channel.label}: ${text}`;
@@ -68,6 +69,9 @@ const sendPart = (blob, loud, channel) => {
 
 // A name is used as a label at the start of a line, so keep it to one short plain line
 const cleanName = (name) => String(name || '').replace(/[\r\n:]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+// The writer marks voices as "Speaker 1:", "Speaker 2:". With only one voice in a part that says nothing, so drop it.
+const oneSpeaker = (text) => (/\bSpeaker\s+(?!1\b)\d+\s*:/i.test(text) ? text : text.replace(/(^|\n)\s*Speaker\s+1\s*:\s*/gi, '$1'));
 
 const peakOf = (meter, samples) => {
   meter.getFloatTimeDomainData(samples);
@@ -104,13 +108,14 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
     return { label, out, meter, peak: 0, measured: false, recorder: null, written: 0, quiet: 0, lost: 0 };
   };
   const call = channel(tab, 'Others in the call');
-  const own = mic ? channel(mic, cleanName(me) || 'Me') : null;
+  const myName = knownName || cleanName(me) || 'Me';
+  const own = mic ? channel(mic, myName) : null;
   const channels = [call, own].filter(Boolean);
 
   const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), channels, own, me: cleanName(me) || 'Me',
+    transcript: '', queue: Promise.resolve(), channels, own, me: myName,
     activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
@@ -231,9 +236,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
   }
   // The person's name can arrive after listening has begun
-  if (message.type === 'me' && session && cleanName(message.name)) {
-    session.me = cleanName(message.name);
-    if (session.own) session.own.label = session.me;
+  if (message.type === 'me' && cleanName(message.name)) {
+    knownName = cleanName(message.name);
+    if (session) {
+      session.me = knownName;
+      if (session.own) session.own.label = knownName;
+    }
   }
   // Something typed in the pop-up during the meeting. It joins the notes in the order it was written.
   if (message.type === 'note' && session && !session.ending) {
