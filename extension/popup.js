@@ -20,8 +20,15 @@ const showTime = () => {
   $('timer').textContent = clock(until - state.startedAt - (state.pausedTotal || 0));
 };
 
+// One line on how the last meeting went, so a missing side is easy to spot
+const lastMeeting = (last) => {
+  if (!last?.call) return '';
+  const side = (name, s) => (s ? `${name}: ${s.written} written, ${s.quiet} quiet, ${s.lost} lost` : `${name}: microphone not captured`);
+  return `Last meeting, in parts. ${side('The call', last.call)}. ${side('You', last.you)}.`;
+};
+
 const render = async () => {
-  const stored = await chrome.storage.local.get(['state', 'problem', 'token', 'workspaceId', 'saveTo']);
+  const stored = await chrome.storage.local.get(['state', 'problem', 'token', 'workspaceId', 'saveTo', 'last']);
   state = stored.state || { phase: 'idle' };
   const connected = Boolean(stored.token && (stored.saveTo || stored.workspaceId));
   const active = state.phase === 'listening' || state.phase === 'paused';
@@ -35,6 +42,8 @@ const render = async () => {
   $('saveBox').hidden = !connected || state.phase === 'finishing';
   $('end').hidden = !active;
 
+  $('last').textContent = lastMeeting(stored.last);
+  $('last').hidden = !$('last').textContent;
   $('start').disabled = !tabOk;
   $('wrongTab').hidden = tabOk;
   $('state').textContent = state.phase === 'paused' ? 'Paused. Nothing is being heard.' : 'Listening';
@@ -102,6 +111,50 @@ $('end').addEventListener('click', async () => {
   await chrome.storage.local.set({ saveTo: $('saveTo').value || undefined });
   await send('ui-stop', { tabId });
   render();
+});
+
+// While listening: live sound bars for each side, and the last things written down
+const barWidth = (level) => `${Math.min(100, Math.round(Math.sqrt(level || 0) * 140))}%`;
+const poll = async () => {
+  if (state.phase !== 'listening' && state.phase !== 'paused') return;
+  let status = null;
+  try {
+    status = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'status' });
+  } catch {
+    return;
+  }
+  if (!status) return;
+  const paused = state.phase === 'paused';
+  $('callBar').style.width = paused ? '0' : barWidth(status.call);
+  $('youBar').style.width = paused || status.you === null ? '0' : barWidth(status.you);
+  $('noMic').hidden = status.you !== null;
+  const heard = $('heard');
+  const lines = Array.isArray(status.tail) ? status.tail : [];
+  if (heard.dataset.shown !== lines.join('\n')) {
+    heard.dataset.shown = lines.join('\n');
+    heard.textContent = '';
+    lines.forEach((line) => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      heard.append(p);
+    });
+    heard.scrollTop = heard.scrollHeight;
+  }
+  heard.hidden = !lines.length;
+};
+setInterval(poll, 600);
+
+$('noteForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = $('note').value.trim();
+  if (!text) return;
+  $('note').value = '';
+  try {
+    await chrome.runtime.sendMessage({ target: 'offscreen', type: 'note', text });
+  } catch {
+    // listening has already ended
+  }
+  poll();
 });
 
 chrome.storage.onChanged.addListener(render);

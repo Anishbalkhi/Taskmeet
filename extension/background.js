@@ -39,9 +39,12 @@ const readPeople = () => {
   const names = new Set();
   const add = (text) => {
     const name = String(text || '').replace(/\s+/g, ' ').trim();
+    // Icons on the page are written as words like "more_vert" or "devices": a person's name is not all lower case
+    if (/^[a-z0-9_ ]+$/.test(name)) return;
     if (name.length >= 2 && name.length <= 60 && !/[<>{}:]/.test(name) && !/^(you|me)$/i.test(name)) names.add(name);
   };
-  document.querySelectorAll('[data-participant-id] .notranslate').forEach((el) => add(el.textContent));
+  const icon = 'i, [class*="material"], [class*="google-symbols"], [class*="icon"]';
+  document.querySelectorAll('[data-participant-id] .notranslate').forEach((el) => { if (!el.matches(icon)) add(el.textContent); });
   document.querySelectorAll('[role="list"] [role="listitem"][aria-label]').forEach((el) => add(el.getAttribute('aria-label')));
   return [...names].slice(0, 30);
 };
@@ -72,6 +75,13 @@ const learnName = async (token) => {
   }
 };
 
+// Google Meet puts the meeting's name in the tab title. A bare meeting code is not a name.
+const meetingName = (title, url) => {
+  if (!/^https:\/\/meet\.google\.com\//.test(url || '')) return '';
+  const name = String(title || '').replace(/^Meet\s*[-\u2013:]\s*/i, '').replace(/\s+/g, ' ').trim();
+  return !name || /^meet$/i.test(name) || /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(name) ? '' : name.slice(0, 120);
+};
+
 const start = async (tabId) => {
   const { token, workspaceId, saveTo, me } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo', 'me']);
   const workspace = saveTo || workspaceId;
@@ -87,7 +97,8 @@ const start = async (tabId) => {
   }
   // Only allowed right after the person opened the pop-up on this tab
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
-  await chrome.storage.local.set({ state: { phase: 'listening', startedAt: Date.now(), pausedTotal: 0, pausedAt: 0, tabId }, problem: '', people: [] });
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  await chrome.storage.local.set({ state: { phase: 'listening', startedAt: Date.now(), pausedTotal: 0, pausedAt: 0, tabId, title: meetingName(tab?.title, tab?.url) }, problem: '', people: [] });
   badge('REC');
   toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API, me: me || '' });
   learnName(token);
@@ -161,13 +172,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'finished') {
     if (sender.id !== chrome.runtime.id) return undefined;
     (async () => {
+      const named = (await getState()).title || '';
       await reset(message.notes ? '' : (message.problem || ''));
+      if (message.stats) await chrome.storage.local.set({ last: message.stats });
       if (message.signIn) await chrome.storage.local.remove('token');
       if (!message.notes) return;
       const { saveTo, workspaceId, people = [] } = await chrome.storage.local.get(['saveTo', 'workspaceId', 'people']);
       const workspace = saveTo || workspaceId || '';
       const notes = people.length ? `People in the call: ${people.join(', ')}\n${message.notes}` : message.notes;
-      await chrome.storage.local.set({ handoff: { title: message.title, notes, at: Date.now() } });
+      await chrome.storage.local.set({ handoff: { title: named || message.title, notes, at: Date.now() } });
       // The website opens this workspace before it shows the notes
       chrome.tabs.create({ url: `${APP}/dashboard/meetings${/^[a-f0-9]{24}$/.test(workspace) ? `?workspace=${workspace}` : ''}` });
     })();

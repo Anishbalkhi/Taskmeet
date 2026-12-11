@@ -14,29 +14,53 @@ let session = null;
 
 const defaultTitle = () => `Meeting on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
+const pause2s = () => new Promise((resolve) => setTimeout(resolve, 2500));
+
 const sendPart = (blob, loud, channel) => {
   const s = session;
-  if (!s || blob.size < 2000 || !loud) return;
+  if (!s || blob.size < 2000 || !loud) {
+    if (s) channel.quiet += 1;
+    return;
+  }
   s.queue = s.queue.then(async () => {
+    const kind = (blob.type || '').split(';')[0];
+    const post = () => fetch(`${s.api}/workspaces/${s.workspaceId}/meeting-notes/live-part`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': ['audio/webm', 'audio/mp4', 'audio/ogg'].includes(kind) ? kind : 'audio/webm' },
+      body: blob,
+    });
+    // A busy server or a network hiccup gets one more try before the part is given up
+    let res = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try { res = await post(); } catch { res = null; }
+      if (res && res.status < 500 && res.status !== 429) break;
+      if (attempt === 0) await pause2s();
+    }
     try {
-      const kind = (blob.type || '').split(';')[0];
-      const res = await fetch(`${s.api}/workspaces/${s.workspaceId}/meeting-notes/live-part`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': ['audio/webm', 'audio/mp4', 'audio/ogg'].includes(kind) ? kind : 'audio/webm' },
-        body: blob,
-      });
+      if (!res) {
+        channel.lost += 1;
+        return undefined;
+      }
       if (res.status === 401) {
         s.signIn = true;
         return finish('Sign in to MeetTask again, then start listening.', true);
       }
       if (res.status === 403 || res.status === 404) return finish('You are not in that workspace any more. Pick another one and start again.', true);
-      if (!res.ok) return undefined;   // one part lost; keep listening
+      if (!res.ok) {
+        channel.lost += 1;
+        return undefined;
+      }
       const text = ((await res.json())?.data?.transcript || '').trim();
       // Each part says who it came from, so tasks can be given to the right person
-      if (text) s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${channel.label}: ${text}`;
+      if (text) {
+        s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${channel.label}: ${text}`;
+        channel.written += 1;
+      } else {
+        channel.quiet += 1;
+      }
       if (s.transcript.length > MAX_TRANSCRIPT) finish('', true);
     } catch {
-      // network hiccup: this part is lost, the meeting goes on
+      channel.lost += 1;
     }
     return undefined;
   });
@@ -77,7 +101,7 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
     const input = context.createMediaStreamSource(stream);
     input.connect(out);
     input.connect(meter);
-    return { label, out, meter, peak: 0, measured: false, recorder: null };
+    return { label, out, meter, peak: 0, measured: false, recorder: null, written: 0, quiet: 0, lost: 0 };
   };
   const call = channel(tab, 'Others in the call');
   const own = mic ? channel(mic, cleanName(me) || 'Me') : null;
@@ -86,7 +110,7 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
   const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), channels, own,
+    transcript: '', queue: Promise.resolve(), channels, own, me: cleanName(me) || 'Me',
     activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
@@ -129,6 +153,7 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
     channels.forEach((ch) => {
       const peak = peakOf(ch.meter, samples);
       ch.peak = Math.max(ch.peak, peak);
+      ch.now = Math.max(peak, (ch.now || 0) * 0.6);   // what the pop-up's sound bars show
       ch.measured = true;
       loudest = Math.max(loudest, peak);
       if (ch === call && peak > QUIET_LEVEL) s.lastCallSound = at;
@@ -191,11 +216,13 @@ const finish = async (problem, fromQueue = false) => {
     title: defaultTitle(),
     notes,
     signIn: s.signIn,
+    // How each side of the meeting went, shown in the pop-up afterwards
+    stats: Object.fromEntries(s.channels.map((ch) => [ch === s.own ? 'you' : 'call', { written: ch.written, quiet: ch.quiet, lost: ch.lost }])),
     problem: problem || (notes ? '' : 'Nothing was heard in that meeting.'),
   });
 };
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'offscreen') return;
   if (message.type === 'start') {
     start(message).catch((error) => {
@@ -204,7 +231,26 @@ chrome.runtime.onMessage.addListener((message) => {
     });
   }
   // The person's name can arrive after listening has begun
-  if (message.type === 'me' && session?.own && cleanName(message.name)) session.own.label = cleanName(message.name);
+  if (message.type === 'me' && session && cleanName(message.name)) {
+    session.me = cleanName(message.name);
+    if (session.own) session.own.label = session.me;
+  }
+  // Something typed in the pop-up during the meeting. It joins the notes in the order it was written.
+  if (message.type === 'note' && session && !session.ending) {
+    const s = session;
+    const text = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (text) s.queue = s.queue.then(() => { s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}Note typed by ${s.me}: ${text}`; });
+  }
+  // The pop-up asks how it is going: sound levels and the last things heard
+  if (message.type === 'status') {
+    const s = session;
+    sendResponse(s ? {
+      call: s.channels[0].now || 0,
+      you: s.own ? s.own.now || 0 : null,
+      tail: s.transcript ? s.transcript.split('\n').slice(-3) : [],
+    } : null);
+    return;
+  }
   if (message.type === 'pause') pause();
   if (message.type === 'resume') resume();
   if (message.type === 'stop') finish('');

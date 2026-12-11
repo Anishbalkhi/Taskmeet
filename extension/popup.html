@@ -22,6 +22,14 @@
   .state { font-weight: 600; }
   .state.on { color: #b3261e; }
   .problem { color: #b3261e; font-weight: 600; }
+  .meters { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; font-size: 12px; color: #454757; margin: 8px 0 2px; }
+  .bar { height: 8px; border-radius: 99px; background: #eeeef3; overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: #17663c; border-radius: 99px; transition: width .2s; }
+  .heard { font-size: 12px; background: #f4f4f8; border-radius: 10px; padding: 8px 10px; margin-top: 10px; max-height: 96px; overflow: auto; color: #14151c; }
+  .heard p { margin: 0 0 4px; color: inherit; overflow-wrap: anywhere; }
+  .note { display: flex; gap: 6px; margin-top: 10px; }
+  .note input { flex: 1; min-width: 0; font: inherit; padding: 8px; border: 1px solid #c9cad6; border-radius: 10px; }
+  .note button { width: auto; margin: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -41,6 +49,7 @@
       <p class="say" id="say">Heads up: I'm using MeetTask to take notes of this meeting and turn them into tasks. Tell me if you'd rather I didn't.</p>
       <button id="copy" class="quiet" type="button">Copy message for the chat</button>
     </div>
+    <p id="last" hidden></p>
     <p id="wrongTab" hidden>Open your meeting tab, then click this icon there.</p>
     <button id="start" type="button">Start listening</button>
   </section>
@@ -48,7 +57,17 @@
   <section id="live" hidden>
     <p id="state" class="state" aria-live="polite"></p>
     <p class="timer" id="timer" aria-label="Time listened">0:00</p>
+    <div class="meters" aria-hidden="true">
+      <span>The call</span><div class="bar"><span id="callBar"></span></div>
+      <span>You</span><div class="bar"><span id="youBar"></span></div>
+    </div>
+    <p id="noMic" hidden>Your microphone is not being heard. Allow it on the set-up page, then start again.</p>
+    <div class="heard" id="heard" hidden></div>
     <button id="pause" class="quiet" type="button">Pause</button>
+    <form class="note" id="noteForm">
+      <input id="note" type="text" maxlength="300" placeholder="Type a note or task" aria-label="Type a note or task for the meeting notes">
+      <button class="quiet" type="submit">Add</button>
+    </form>
   </section>
 
   <section id="finishing" hidden>
