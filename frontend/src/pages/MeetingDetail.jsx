@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Trash2, Repeat, Sparkles, Copy, Check, Loader2, X } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +17,7 @@ const card = { background: "var(--card-bg)", border: "1px solid var(--card-borde
 const MeetingDetail = () => {
     const { meetingId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const { currentWorkspace, tasks, refreshTasks, loading: workspaceLoading } = useWorkspace();
     const { user } = useAuth();
     const { canChangeStatus } = useTaskActions();
@@ -34,6 +35,8 @@ const MeetingDetail = () => {
     const [followUp, setFollowUp] = useState(null);
     const [drafting, setDrafting] = useState(false);
     const [copied, setCopied] = useState(false);
+    // Set when the tasks were saved a moment ago: the natural next step is telling everyone
+    const [offerRecap, setOfferRecap] = useState(() => Boolean(location.state?.offerRecap));
 
     const handleFollowUp = async () => {
         setDrafting(true);
@@ -224,6 +227,21 @@ const MeetingDetail = () => {
                     </button>
                 )}
             </div>
+
+            {offerRecap && !followUp && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4 flex flex-wrap items-center gap-3" role="status" style={card}>
+                    <div className="min-w-0 flex-1 basis-56">
+                        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Tasks saved. Tell everyone what they own?</p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>Get a ready message listing each person's tasks and due dates. You copy and send it yourself.</p>
+                    </div>
+                    <button type="button" onClick={handleFollowUp} disabled={drafting} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                        {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {drafting ? "Writing…" : "Draft the recap"}
+                    </button>
+                    <button type="button" onClick={() => setOfferRecap(false)} aria-label="Dismiss" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
 
             <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Score" style={card}>
                 <div className="flex items-center gap-4">

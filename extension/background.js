@@ -33,8 +33,47 @@ const sync = async () => {
   if (state.phase !== 'idle' && !(await hasOffscreen())) await reset();
 };
 
+// Runs inside the meeting page. Best effort: reads the names shown on a Google Meet call.
+const readPeople = () => {
+  if (location.hostname !== 'meet.google.com') return [];
+  const names = new Set();
+  const add = (text) => {
+    const name = String(text || '').replace(/\s+/g, ' ').trim();
+    if (name.length >= 2 && name.length <= 60 && !/[<>{}:]/.test(name) && !/^(you|me)$/i.test(name)) names.add(name);
+  };
+  document.querySelectorAll('[data-participant-id] .notranslate').forEach((el) => add(el.textContent));
+  document.querySelectorAll('[role="list"] [role="listitem"][aria-label]').forEach((el) => add(el.getAttribute('aria-label')));
+  return [...names].slice(0, 30);
+};
+
+const notePeople = async (tabId) => {
+  try {
+    const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: readPeople });
+    const found = Array.isArray(result?.result) ? result.result.filter((n) => typeof n === 'string') : [];
+    if (!found.length) return;
+    const { people = [] } = await chrome.storage.local.get('people');
+    await chrome.storage.local.set({ people: [...new Set([...people, ...found])].slice(0, 30) });
+  } catch {
+    // not allowed on this page, or the page has changed: the notes simply carry no name list
+  }
+};
+
+// Whose microphone it is, so their lines carry their name
+const learnName = async (token) => {
+  try {
+    const res = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return;
+    const name = (await res.json())?.user?.name;
+    if (typeof name !== 'string' || !name.trim()) return;
+    await chrome.storage.local.set({ me: name.trim().slice(0, 60) });
+    toOffscreen({ type: 'me', name: name.trim() });
+  } catch {
+    // the lines are labelled "Me" instead
+  }
+};
+
 const start = async (tabId) => {
-  const { token, workspaceId, saveTo } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo']);
+  const { token, workspaceId, saveTo, me } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo', 'me']);
   const workspace = saveTo || workspaceId;
   if (!token || !workspace) throw new Error('Connect your MeetTask account first.');
   if ((await getState()).phase !== 'idle') return;
@@ -48,9 +87,11 @@ const start = async (tabId) => {
   }
   // Only allowed right after the person opened the pop-up on this tab
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
-  await chrome.storage.local.set({ state: { phase: 'listening', startedAt: Date.now(), pausedTotal: 0, pausedAt: 0 }, problem: '' });
+  await chrome.storage.local.set({ state: { phase: 'listening', startedAt: Date.now(), pausedTotal: 0, pausedAt: 0, tabId }, problem: '', people: [] });
   badge('REC');
-  toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API });
+  toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API, me: me || '' });
+  learnName(token);
+  notePeople(tabId);
 };
 
 const pause = async () => {
@@ -69,17 +110,19 @@ const resume = async () => {
   toOffscreen({ type: 'resume' });
 };
 
-const stop = async () => {
+const stop = async (fromTabId) => {
   const state = await getState();
   if (state.phase === 'idle' || state.phase === 'finishing') return;
   if (!(await hasOffscreen())) return reset();
+  // People may have joined since the start. Only possible when End is pressed on the meeting tab itself.
+  if (fromTabId === state.tabId) await notePeople(state.tabId);
   await setState({ ...state, phase: 'finishing' });
   badge('...', '#5f6368');
   toOffscreen({ type: 'stop' });
   return undefined;
 };
 
-const fromPopup = { 'ui-sync': sync, 'ui-start': (m) => start(m.tabId), 'ui-pause': pause, 'ui-resume': resume, 'ui-stop': stop };
+const fromPopup = { 'ui-sync': sync, 'ui-start': (m) => start(m.tabId), 'ui-pause': pause, 'ui-resume': resume, 'ui-stop': (m) => stop(m.tabId) };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'background') return undefined;
@@ -121,9 +164,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await reset(message.notes ? '' : (message.problem || ''));
       if (message.signIn) await chrome.storage.local.remove('token');
       if (!message.notes) return;
-      const { saveTo, workspaceId } = await chrome.storage.local.get(['saveTo', 'workspaceId']);
+      const { saveTo, workspaceId, people = [] } = await chrome.storage.local.get(['saveTo', 'workspaceId', 'people']);
       const workspace = saveTo || workspaceId || '';
-      await chrome.storage.local.set({ handoff: { title: message.title, notes: message.notes, at: Date.now() } });
+      const notes = people.length ? `People in the call: ${people.join(', ')}\n${message.notes}` : message.notes;
+      await chrome.storage.local.set({ handoff: { title: message.title, notes, at: Date.now() } });
       // The website opens this workspace before it shows the notes
       chrome.tabs.create({ url: `${APP}/dashboard/meetings${/^[a-f0-9]{24}$/.test(workspace) ? `?workspace=${workspace}` : ''}` });
     })();

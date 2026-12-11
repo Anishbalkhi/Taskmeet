@@ -14,7 +14,7 @@ let session = null;
 
 const defaultTitle = () => `Meeting on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
-const sendPart = (blob, loud) => {
+const sendPart = (blob, loud, channel) => {
   const s = session;
   if (!s || blob.size < 2000 || !loud) return;
   s.queue = s.queue.then(async () => {
@@ -32,7 +32,8 @@ const sendPart = (blob, loud) => {
       if (res.status === 403 || res.status === 404) return finish('You are not in that workspace any more. Pick another one and start again.', true);
       if (!res.ok) return undefined;   // one part lost; keep listening
       const text = ((await res.json())?.data?.transcript || '').trim();
-      if (text) s.transcript = s.transcript ? `${s.transcript}\n${text}` : text;
+      // Each part says who it came from, so tasks can be given to the right person
+      if (text) s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${channel.label}: ${text}`;
       if (s.transcript.length > MAX_TRANSCRIPT) finish('', true);
     } catch {
       // network hiccup: this part is lost, the meeting goes on
@@ -41,6 +42,9 @@ const sendPart = (blob, loud) => {
   });
 };
 
+// A name is used as a label at the start of a line, so keep it to one short plain line
+const cleanName = (name) => String(name || '').replace(/[\r\n:]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+
 const peakOf = (meter, samples) => {
   meter.getFloatTimeDomainData(samples);
   let peak = 0;
@@ -48,7 +52,7 @@ const peakOf = (meter, samples) => {
   return peak;
 };
 
-const start = async ({ streamId, token, workspaceId, api }) => {
+const start = async ({ streamId, token, workspaceId, api, me }) => {
   if (session) return;
   const tab = await navigator.mediaDevices.getUserMedia({
     audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } },
@@ -65,50 +69,54 @@ const start = async ({ streamId, token, workspaceId, api }) => {
   // Capturing a tab mutes it for the user, so play it back to them
   context.createMediaStreamSource(tab).connect(context.destination);
 
-  const mixed = context.createMediaStreamDestination();
-  const allMeter = context.createAnalyser();
-  const callMeter = context.createAnalyser();
-  allMeter.fftSize = 2048;
-  callMeter.fftSize = 2048;
-  [tab, mic].forEach((stream) => {
-    if (!stream) return;
+  // The call and your own microphone are recorded apart, so the notes can say who spoke
+  const channel = (stream, label) => {
+    const out = context.createMediaStreamDestination();
+    const meter = context.createAnalyser();
+    meter.fftSize = 2048;
     const input = context.createMediaStreamSource(stream);
-    input.connect(mixed);
-    input.connect(allMeter);
-    if (stream === tab) input.connect(callMeter);
-  });
+    input.connect(out);
+    input.connect(meter);
+    return { label, out, meter, peak: 0, measured: false, recorder: null };
+  };
+  const call = channel(tab, 'Others in the call');
+  const own = mic ? channel(mic, cleanName(me) || 'Me') : null;
+  const channels = [call, own].filter(Boolean);
 
   const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), recorder: null, peak: 0, measured: false,
+    transcript: '', queue: Promise.resolve(), channels, own,
     activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
-  const samples = new Float32Array(allMeter.fftSize);
+  const samples = new Float32Array(call.meter.fftSize);
   const type = ['audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t));
 
   // Each part is a complete little recording of its own
-  s.record = () => {
-    const recorder = new MediaRecorder(mixed.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
+  const record = (ch) => {
+    const recorder = new MediaRecorder(ch.out.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
     const pieces = [];
     recorder.ondataavailable = (event) => { if (event.data.size) pieces.push(event.data); };
     recorder.onstop = () => {
-      const loud = !s.measured || s.peak > QUIET_LEVEL;
-      s.peak = 0;
-      s.measured = false;
-      sendPart(new Blob(pieces, { type: recorder.mimeType || type || 'audio/webm' }), loud);
+      const loud = !ch.measured || ch.peak > QUIET_LEVEL;
+      ch.peak = 0;
+      ch.measured = false;
+      sendPart(new Blob(pieces, { type: recorder.mimeType || type || 'audio/webm' }), loud, ch);
     };
     recorder.start();
     return recorder;
   };
+  const stopAll = (recorders) => recorders.forEach((r) => { if (r && r.state !== 'inactive') r.stop(); });
+  s.startParts = () => channels.forEach((ch) => { ch.recorder = record(ch); });
+  s.stopParts = () => stopAll(channels.map((ch) => ch.recorder));
   s.nextPart = () => {
-    const previous = s.recorder;
-    s.recorder = s.record();
-    if (previous && previous.state !== 'inactive') previous.stop();
+    const previous = channels.map((ch) => ch.recorder);
+    s.startParts();
+    stopAll(previous);   // the call first, then you: that is the order they are written down in
   };
 
-  s.recorder = s.record();
+  s.startParts();
   s.firstTimer = setTimeout(() => {
     s.nextPart();
     s.partTimer = setInterval(s.nextPart, PART_MS);
@@ -117,12 +125,15 @@ const start = async ({ streamId, token, workspaceId, api }) => {
   s.tick = setInterval(() => {
     if (s.paused) return;
     const at = Date.now();
-    const all = peakOf(allMeter, samples);
-    const call = peakOf(callMeter, samples);
-    s.peak = Math.max(s.peak, all);
-    s.measured = true;
-    if (all > QUIET_LEVEL) s.lastSound = at;
-    if (call > QUIET_LEVEL) s.lastCallSound = at;
+    let loudest = 0;
+    channels.forEach((ch) => {
+      const peak = peakOf(ch.meter, samples);
+      ch.peak = Math.max(ch.peak, peak);
+      ch.measured = true;
+      loudest = Math.max(loudest, peak);
+      if (ch === call && peak > QUIET_LEVEL) s.lastCallSound = at;
+    });
+    if (loudest > QUIET_LEVEL) s.lastSound = at;
     s.activeMs += TICK_MS;
     if (s.activeMs >= MAX_MINUTES * 60000 || at - s.lastSound >= ALL_QUIET_STOP_MS || at - s.lastCallSound >= CALL_QUIET_STOP_MS) finish('');
   }, TICK_MS);
@@ -138,7 +149,7 @@ const pause = () => {
   s.paused = true;
   clearTimeout(s.firstTimer);
   clearInterval(s.partTimer);
-  if (s.recorder && s.recorder.state !== 'inactive') s.recorder.stop();   // what was said before the pause is still sent
+  s.stopParts();   // what was said before the pause is still sent
 };
 
 const resume = () => {
@@ -147,7 +158,7 @@ const resume = () => {
   s.paused = false;
   s.lastSound = Date.now();
   s.lastCallSound = Date.now();
-  s.recorder = s.record();
+  s.startParts();
   s.partTimer = setInterval(s.nextPart, PART_MS);
 };
 
@@ -160,13 +171,13 @@ const finish = async (problem, fromQueue = false) => {
   clearInterval(s.partTimer);
   clearInterval(s.tick);
 
-  await new Promise((resolve) => {
-    const recorder = s.recorder;
+  await Promise.all(s.channels.map((ch) => new Promise((resolve) => {
+    const recorder = ch.recorder;
     if (!recorder || recorder.state === 'inactive') return resolve();
     recorder.addEventListener('stop', () => setTimeout(resolve, 0), { once: true });
     recorder.stop();
     return undefined;
-  });
+  })));
   s.streams.forEach((stream) => stream.getTracks().forEach((track) => track.stop()));
   if (!fromQueue) await s.queue;
   s.context.close().catch(() => {});
@@ -192,6 +203,8 @@ chrome.runtime.onMessage.addListener((message) => {
       chrome.runtime.sendMessage({ target: 'background', type: 'finished', notes: '', problem: `Could not listen to this tab (${error?.message || 'unknown problem'}).` });
     });
   }
+  // The person's name can arrive after listening has begun
+  if (message.type === 'me' && session?.own && cleanName(message.name)) session.own.label = cleanName(message.name);
   if (message.type === 'pause') pause();
   if (message.type === 'resume') resume();
   if (message.type === 'stop') finish('');

@@ -67,7 +67,8 @@ export const TaskActionsProvider = ({ children }) => {
         if (allCreated) {
             setNotesOpen(false);
             // Land on the meeting's own page, where its tasks and follow-through are tracked
-            if (meetingId) navigate(`/dashboard/meetings/${meetingId}`);
+            // It arrives offering the recap, so everyone hears what they now own
+            if (meetingId) navigate(`/dashboard/meetings/${meetingId}`, { state: { offerRecap: true } });
         }
     }, [refreshTasks, toast, navigate]);
 

@@ -100,7 +100,7 @@ $('pause').addEventListener('click', async () => {
 $('end').addEventListener('click', async () => {
   $('end').disabled = true;
   await chrome.storage.local.set({ saveTo: $('saveTo').value || undefined });
-  await send('ui-stop');
+  await send('ui-stop', { tabId });
   render();
 });
 
