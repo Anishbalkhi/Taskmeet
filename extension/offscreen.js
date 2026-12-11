@@ -5,6 +5,10 @@ const PART_MS = 60000;
 const MAX_MINUTES = 120;
 const MAX_TRANSCRIPT = 58000;
 const QUIET_LEVEL = 0.008;
+const TICK_MS = 500;
+// Stop by itself so it never keeps listening after the meeting is over
+const ALL_QUIET_STOP_MS = 3 * 60000;     // nothing from the call or the microphone
+const CALL_QUIET_STOP_MS = 10 * 60000;   // nothing from the call itself: you have most likely left it
 
 let session = null;
 
@@ -25,7 +29,7 @@ const sendPart = (blob, loud) => {
         s.signIn = true;
         return finish('Sign in to MeetTask again, then start listening.', true);
       }
-      if (res.status === 403 || res.status === 404) return finish('Open MeetTask and pick your workspace, then start listening again.', true);
+      if (res.status === 403 || res.status === 404) return finish('You are not in that workspace any more. Pick another one and start again.', true);
       if (!res.ok) return undefined;   // one part lost; keep listening
       const text = ((await res.json())?.data?.transcript || '').trim();
       if (text) s.transcript = s.transcript ? `${s.transcript}\n${text}` : text;
@@ -35,6 +39,13 @@ const sendPart = (blob, loud) => {
     }
     return undefined;
   });
+};
+
+const peakOf = (meter, samples) => {
+  meter.getFloatTimeDomainData(samples);
+  let peak = 0;
+  for (let i = 0; i < samples.length; i += 1) peak = Math.max(peak, Math.abs(samples[i]));
+  return peak;
 };
 
 const start = async ({ streamId, token, workspaceId, api }) => {
@@ -55,25 +66,30 @@ const start = async ({ streamId, token, workspaceId, api }) => {
   context.createMediaStreamSource(tab).connect(context.destination);
 
   const mixed = context.createMediaStreamDestination();
-  const meter = context.createAnalyser();
-  meter.fftSize = 2048;
+  const allMeter = context.createAnalyser();
+  const callMeter = context.createAnalyser();
+  allMeter.fftSize = 2048;
+  callMeter.fftSize = 2048;
   [tab, mic].forEach((stream) => {
     if (!stream) return;
     const input = context.createMediaStreamSource(stream);
     input.connect(mixed);
-    input.connect(meter);
+    input.connect(allMeter);
+    if (stream === tab) input.connect(callMeter);
   });
 
+  const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), recorder: null, peak: 0, measured: false, startedAt: Date.now(), ending: false, signIn: false,
+    transcript: '', queue: Promise.resolve(), recorder: null, peak: 0, measured: false,
+    activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
-  const samples = new Float32Array(meter.fftSize);
+  const samples = new Float32Array(allMeter.fftSize);
   const type = ['audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t));
 
   // Each part is a complete little recording of its own
-  const record = () => {
+  s.record = () => {
     const recorder = new MediaRecorder(mixed.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
     const pieces = [];
     recorder.ondataavailable = (event) => { if (event.data.size) pieces.push(event.data); };
@@ -86,28 +102,53 @@ const start = async ({ streamId, token, workspaceId, api }) => {
     recorder.start();
     return recorder;
   };
-  const nextPart = () => {
+  s.nextPart = () => {
     const previous = s.recorder;
-    s.recorder = record();
+    s.recorder = s.record();
     if (previous && previous.state !== 'inactive') previous.stop();
   };
 
-  s.recorder = record();
+  s.recorder = s.record();
   s.firstTimer = setTimeout(() => {
-    nextPart();
-    s.partTimer = setInterval(nextPart, PART_MS);
+    s.nextPart();
+    s.partTimer = setInterval(s.nextPart, PART_MS);
   }, FIRST_PART_MS);
+
   s.tick = setInterval(() => {
-    meter.getFloatTimeDomainData(samples);
-    let peak = 0;
-    for (let i = 0; i < samples.length; i += 1) peak = Math.max(peak, Math.abs(samples[i]));
-    s.peak = Math.max(s.peak, peak);
+    if (s.paused) return;
+    const at = Date.now();
+    const all = peakOf(allMeter, samples);
+    const call = peakOf(callMeter, samples);
+    s.peak = Math.max(s.peak, all);
     s.measured = true;
-    if (Date.now() - s.startedAt >= MAX_MINUTES * 60000) finish('');
-  }, 500);
+    if (all > QUIET_LEVEL) s.lastSound = at;
+    if (call > QUIET_LEVEL) s.lastCallSound = at;
+    s.activeMs += TICK_MS;
+    if (s.activeMs >= MAX_MINUTES * 60000 || at - s.lastSound >= ALL_QUIET_STOP_MS || at - s.lastCallSound >= CALL_QUIET_STOP_MS) finish('');
+  }, TICK_MS);
 
   // Closing the meeting tab ends the meeting
   tab.getTracks().forEach((track) => track.addEventListener('ended', () => finish('')));
+};
+
+// Nothing is recorded or sent while paused. The call keeps playing to the person.
+const pause = () => {
+  const s = session;
+  if (!s || s.paused || s.ending) return;
+  s.paused = true;
+  clearTimeout(s.firstTimer);
+  clearInterval(s.partTimer);
+  if (s.recorder && s.recorder.state !== 'inactive') s.recorder.stop();   // what was said before the pause is still sent
+};
+
+const resume = () => {
+  const s = session;
+  if (!s || !s.paused || s.ending) return;
+  s.paused = false;
+  s.lastSound = Date.now();
+  s.lastCallSound = Date.now();
+  s.recorder = s.record();
+  s.partTimer = setInterval(s.nextPart, PART_MS);
 };
 
 // `fromQueue` is set when a part that is being sent calls this itself: waiting for the queue then would wait on itself
@@ -139,7 +180,7 @@ const finish = async (problem, fromQueue = false) => {
     title: defaultTitle(),
     notes,
     signIn: s.signIn,
-    problem: problem || (notes ? '' : 'nothing was heard in that meeting. Click to try again.'),
+    problem: problem || (notes ? '' : 'Nothing was heard in that meeting.'),
   });
 };
 
@@ -148,8 +189,10 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'start') {
     start(message).catch((error) => {
       session = null;
-      chrome.runtime.sendMessage({ target: 'background', type: 'finished', notes: '', problem: `could not listen to this tab (${error?.message || 'unknown problem'}). Click to try again.` });
+      chrome.runtime.sendMessage({ target: 'background', type: 'finished', notes: '', problem: `Could not listen to this tab (${error?.message || 'unknown problem'}).` });
     });
   }
+  if (message.type === 'pause') pause();
+  if (message.type === 'resume') resume();
   if (message.type === 'stop') finish('');
 });

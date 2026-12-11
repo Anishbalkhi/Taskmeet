@@ -1,6 +1,19 @@
 // Runs on the MeetTask website only. Tells the extension who is signed in, and passes a finished
 // meeting transcript to the page when its Meetings screen says it is ready.
 (() => {
+  // The extension opens MeetTask with the workspace the meeting's tasks should go to.
+  // This runs before the site's own code, so the site starts in that workspace.
+  try {
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('workspace') || '';
+    if (/^[a-f0-9]{24}$/.test(wanted)) {
+      localStorage.setItem('selectedWorkspaceId', wanted);
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch {
+    // storage blocked: the site keeps the workspace it had
+  }
+
   const share = () => {
     try {
       chrome.runtime.sendMessage({

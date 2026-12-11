@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MeetTask Live</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; width: 320px; background: #fff; color: #14151c; }
+  main { padding: 16px; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  p { margin: 6px 0; color: #454757; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #454757; margin: 12px 0 4px; }
+  select, button { font: inherit; width: 100%; box-sizing: border-box; border-radius: 10px; }
+  select { padding: 8px; border: 1px solid #c9cad6; background: #fff; color: inherit; }
+  button { padding: 9px 12px; border: 0; font-weight: 600; cursor: pointer; background: #14151c; color: #fff; margin-top: 10px; }
+  button.quiet { background: #eeeef3; color: #14151c; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #4b5bd6; outline-offset: 2px; }
+  .box { background: #f4f4f8; border-radius: 12px; padding: 10px 12px; }
+  .box strong { display: block; margin-bottom: 4px; }
+  .say { font-size: 13px; color: #14151c; margin: 0; }
+  .timer { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .state { font-weight: 600; }
+  .state.on { color: #b3261e; }
+  .problem { color: #b3261e; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MeetTask Live</h1>
+  <p id="problem" class="problem" role="alert" hidden></p>
+
+  <section id="connect" hidden>
+    <p>Connect your MeetTask account first.</p>
+    <button id="openSetup" type="button">Set up</button>
+  </section>
+
+  <section id="idle" hidden>
+    <div class="box">
+      <strong>Tell everyone first</strong>
+      <p class="say" id="say">Heads up: I'm using MeetTask to take notes of this meeting and turn them into tasks. Tell me if you'd rather I didn't.</p>
+      <button id="copy" class="quiet" type="button">Copy message for the chat</button>
+    </div>
+    <p id="wrongTab" hidden>Open your meeting tab, then click this icon there.</p>
+    <button id="start" type="button">Start listening</button>
+  </section>
+
+  <section id="live" hidden>
+    <p id="state" class="state" aria-live="polite"></p>
+    <p class="timer" id="timer" aria-label="Time listened">0:00</p>
+    <button id="pause" class="quiet" type="button">Pause</button>
+  </section>
+
+  <section id="finishing" hidden>
+    <p class="state" aria-live="polite">Writing down the last part. MeetTask opens when it is ready.</p>
+  </section>
+
+  <div id="saveBox" hidden>
+    <label for="saveTo">Save tasks to</label>
+    <select id="saveTo"></select>
+  </div>
+  <button id="end" type="button" hidden>End meeting and find tasks</button>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>
