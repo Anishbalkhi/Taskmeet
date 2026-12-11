@@ -61,6 +61,76 @@ const notePeople = async (tabId) => {
   }
 };
 
+// Runs inside the meeting page for as long as MeetTask is listening. Google Meet marks the tile of
+// whoever is speaking: either the tile's own markings keep changing while they talk, or, with
+// captions on, their name heads the newest caption. Once a second it reports those names.
+const watchSpeakers = () => {
+  if (location.hostname !== 'meet.google.com' || window.meetTaskWatching) return;
+  window.meetTaskWatching = true;
+
+  const valid = (text) => {
+    const name = String(text || '').replace(/\s+/g, ' ').trim();
+    return name.length >= 2 && name.length <= 60 && !/^[a-z0-9_ ]+$/.test(name) && !/[<>{}:]/.test(name) && !/^(you|me)$/i.test(name) ? name : '';
+  };
+  const nameOf = (tile) => {
+    for (const el of tile.querySelectorAll('.notranslate')) {
+      const name = valid(el.textContent);
+      if (name) return name;
+    }
+    return '';
+  };
+
+  const changes = new Map();   // tile -> how many times its markings changed this second
+  const observer = new MutationObserver((records) => {
+    records.forEach((record) => {
+      // Only a real change counts: pages often write the same value again
+      if (record.oldValue === record.target.getAttribute(record.attributeName)) return;
+      const tile = record.target.closest?.('[data-participant-id]');
+      if (tile) changes.set(tile, (changes.get(tile) || 0) + 1);
+    });
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ['class', 'style'] });
+
+  // With captions on, the newest caption starts with the speaker's name
+  const fromCaptions = (known) => {
+    let found = '';
+    document.querySelectorAll('[role="region"][aria-label*="aption"]').forEach((region) => {
+      region.querySelectorAll('*').forEach((el) => {
+        if (el.childElementCount) return;
+        const name = valid(el.textContent);
+        if (name && known.has(name)) found = name;   // the last one on the page is the newest
+      });
+    });
+    return found;
+  };
+
+  let unanswered = 0;
+  const timer = setInterval(async () => {
+    const known = new Set();
+    document.querySelectorAll('[data-participant-id]').forEach((tile) => { const name = nameOf(tile); if (name) known.add(name); });
+    const names = new Set();
+    changes.forEach((count, tile) => {
+      if (count >= 2 && tile.isConnected) { const name = nameOf(tile); if (name) names.add(name); }
+    });
+    changes.clear();
+    const captioned = fromCaptions(known);
+    if (captioned) names.add(captioned);
+
+    let listening = false;
+    try {
+      listening = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'speakers', names: [...names].slice(0, 6) })) === true;
+    } catch {
+      listening = false;
+    }
+    unanswered = listening ? 0 : unanswered + 1;
+    if (unanswered >= 8) {   // the meeting has ended: stop watching the page
+      clearInterval(timer);
+      observer.disconnect();
+      window.meetTaskWatching = false;
+    }
+  }, 1000);
+};
+
 // Whose microphone it is, so their lines carry their name
 const learnName = async (token) => {
   try {
@@ -103,6 +173,7 @@ const start = async (tabId) => {
   toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API, me: me || '' });
   learnName(token);
   notePeople(tabId);
+  chrome.scripting.executeScript({ target: { tabId }, func: watchSpeakers }).catch(() => {});
 };
 
 const pause = async () => {

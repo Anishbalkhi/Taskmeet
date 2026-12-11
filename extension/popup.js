@@ -24,7 +24,8 @@ const showTime = () => {
 const lastMeeting = (last) => {
   if (!last?.call) return '';
   const side = (name, s) => (s ? `${name}: ${s.written} written, ${s.quiet} quiet, ${s.lost} lost` : `${name}: microphone not captured`);
-  return `Last meeting, in parts. ${side('The call', last.call)}. ${side('You', last.you)}.`;
+  const named = last.call.named ? ` Names were put on ${last.call.named} of the call's parts.` : last.call.written ? ' The speakers in the call were not recognised.' : '';
+  return `Last meeting, in parts. ${side('The call', last.call)}. ${side('You', last.you)}.${named}`;
 };
 
 const render = async () => {
@@ -128,6 +129,9 @@ const poll = async () => {
   $('callBar').style.width = paused ? '0' : barWidth(status.call);
   $('youBar').style.width = paused || status.you === null ? '0' : barWidth(status.you);
   $('noMic').hidden = status.you !== null;
+  const speaking = Array.isArray(status.speaking) ? status.speaking : [];
+  $('speaking').textContent = speaking.length ? `Speaking now: ${speaking.join(', ')}` : '';
+  $('speaking').hidden = paused || !speaking.length;
   const heard = $('heard');
   const lines = Array.isArray(status.tail) ? status.tail : [];
   if (heard.dataset.shown !== lines.join('\n')) {
