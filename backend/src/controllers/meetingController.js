@@ -5,6 +5,7 @@ import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { extractTasksFromNotes } from '../services/meetingNotesService.js';
 import { canTranscribe, transcribeAudio, logAiError, NOTE_LANGUAGES } from '../services/aiService.js';
+import { sendTaskRecapEmail, emailIsConfigured, appUrl } from '../services/emailService.js';
 
 const MAX_NOTES_LENGTH = 60000;
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
@@ -227,6 +228,69 @@ export const getMeeting = asyncHandler(async (req, res, next) => {
   const { meeting } = await loadMeeting(req, next);
   if (!meeting) return;
   res.json({ success: true, data: formatMeeting(meeting, true) });
+});
+
+// Emails each person the open tasks they own from this meeting. Only on a person's click, and not twice in a row.
+const RECAP_WAIT_MS = 10 * 60 * 1000;
+const MAX_RECAP_PEOPLE = 30;
+
+export const emailRecap = asyncHandler(async (req, res, next) => {
+  const { meeting, requester } = await loadMeeting(req, next);
+  if (!meeting) return;
+  const workspace = await Workspace.findById(req.params.id);
+  if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
+  const isCreator = String(meeting.createdBy?._id || meeting.createdBy) === String(req.user._id);
+  if (!isCreator && !MANAGER_ROLES.includes(requester.role)) {
+    return next(new ErrorResponse('Only the person who added this meeting, or a manager, can email its tasks', 403));
+  }
+  if (meeting.recapSentAt && Date.now() - meeting.recapSentAt.getTime() < RECAP_WAIT_MS) {
+    return next(new ErrorResponse('These tasks were emailed a few minutes ago. Wait ten minutes before sending again.', 429));
+  }
+
+  const members = new Set(workspace.members.map((m) => String(m.user)));
+  const tasks = await Task.find({ meeting: meeting._id, status: { $ne: 'Completed' }, assignedTo: { $ne: null } })
+    .populate('assignedTo', 'name email').sort({ created_at: 1 });
+  const byPerson = new Map();
+  tasks.forEach((task) => {
+    const person = task.assignedTo;
+    // Not to yourself, and not to someone who has left the workspace
+    if (!person?.email || String(person._id) === String(req.user._id) || !members.has(String(person._id))) return;
+    const entry = byPerson.get(String(person._id)) || { person, tasks: [] };
+    entry.tasks.push({
+      title: task.title,
+      due: task.dueDate ? new Date(task.dueDate).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
+    });
+    byPerson.set(String(person._id), entry);
+  });
+  const people = [...byPerson.values()].slice(0, MAX_RECAP_PEOPLE);
+  if (!people.length) return next(new ErrorResponse('Nobody else has open tasks from this meeting.', 400));
+  if (!emailIsConfigured()) return next(new ErrorResponse('Email is not set up on this server, so nothing was sent.', 503));
+
+  // Marked before sending, so two clicks cannot send two rounds
+  meeting.recapSentAt = new Date();
+  await meeting.save();
+
+  let sent = 0;
+  for (const { person, tasks: own } of people) {
+    try {
+      await sendTaskRecapEmail(person.email, person.name || 'there', {
+        meetingTitle: meeting.title,
+        senderName: req.user.name || 'A teammate',
+        workspaceName: workspace.name,
+        tasks: own.slice(0, 30),
+        url: `${appUrl()}/dashboard/meetings/${meeting._id}`,
+      });
+      sent += 1;
+    } catch (error) {
+      console.error(`Recap email: ${error?.message || error}`);
+    }
+  }
+  if (!sent) {
+    meeting.recapSentAt = null;
+    await meeting.save();
+    return next(new ErrorResponse('The emails could not be sent. Please try again later.', 502));
+  }
+  res.json({ success: true, data: { sent, failed: people.length - sent } });
 });
 
 // Removes the meeting record only. Its tasks stay in the workspace, no longer linked to a meeting.

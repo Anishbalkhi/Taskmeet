@@ -91,6 +91,38 @@ export const sendPasswordResetEmail = async (toEmail, token) => {
   });
 };
 
+const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// One person's open tasks from one meeting. tasks: [{ title, due }]
+export const sendTaskRecapEmail = async (toEmail, toName, { meetingTitle, senderName, workspaceName, tasks, url }) => {
+  const count = `${tasks.length} task${tasks.length === 1 ? '' : 's'}`;
+  await sendEmail({
+    to: toEmail,
+    subject: `Your ${count} from "${meetingTitle}"`.slice(0, 200),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2 style="color: #1a1a1a;">Your tasks from "${escapeHtml(meetingTitle)}"</h2>
+        <p style="color: #555;">Hi ${escapeHtml(toName)}, ${escapeHtml(senderName)} sent you the ${count} you own from this meeting in "${escapeHtml(workspaceName)}".</p>
+        <ul style="color: #1a1a1a; padding-left: 20px;">
+          ${tasks.map((t) => `<li style="margin-bottom: 6px;">${escapeHtml(t.title)}${t.due ? ` <span style="color: #777;">(due ${escapeHtml(t.due)})</span>` : ''}</li>`).join('')}
+        </ul>
+        <a href="${escapeHtml(url)}"
+           style="display: inline-block; background: #1a1a1a; color: white; padding: 12px 24px;
+                  border-radius: 8px; text-decoration: none; font-weight: bold; margin: 16px 0;">
+          Open the meeting
+        </a>
+        <p style="color: #999; font-size: 14px;">If a task here is not yours, tell ${escapeHtml(senderName)}.</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin-top: 24px;" />
+        <p style="color: #ccc; font-size: 12px;">MeetTask &mdash; Meeting &amp; Task Management</p>
+      </div>
+    `,
+    text: `Hi ${toName}, ${senderName} sent you the ${count} you own from "${meetingTitle}" in "${workspaceName}":\n\n${tasks.map((t) => `- ${t.title}${t.due ? ` (due ${t.due})` : ''}`).join('\n')}\n\nOpen the meeting: ${url}\nIf a task here is not yours, tell ${senderName}.`,
+  });
+};
+
+export const emailIsConfigured = () => missing.length === 0;
+export const appUrl = () => frontendUrl;
+
 export const sendWorkspaceInviteEmail = async (toEmail, toName, inviterName, workspaceName, role) => {
   const roleLabel = role === 'manager' ? 'Manager' : role === 'admin' ? 'Admin' : 'Member';
   const loginUrl = `${frontendUrl}/login`;

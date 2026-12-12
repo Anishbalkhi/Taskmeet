@@ -3,7 +3,7 @@ import Meeting from '../models/Meeting.js';
 import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
-import { aiIsConfigured, generateJson, logAiError } from '../services/aiService.js';
+import { aiIsConfigured, generateJson, logAiError, TRANSLATE_TO } from '../services/aiService.js';
 import { judgeSeries, formatReport } from './meetingController.js';
 
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
@@ -130,10 +130,13 @@ const REPORT_SCHEMA = {
 };
 
 const REPORT_LANGUAGE = {
-  english: 'Write the report in English, whatever language the notes are in.',
-  hindi: 'Write the report in Hindi, in Devanagari script, whatever language the notes are in.',
+  ...Object.fromEntries(Object.entries(TRANSLATE_TO).map(([key, name]) => [key, `Write the report in ${name}${name === 'English' ? '' : ', in the script that language is normally written in'}, whatever language the notes are in.`])),
   same: 'Write the report in the main language of the notes.',
 };
+
+// English words that guess whether someone is a man or a woman
+const GENDERED = /(he|she|him|her|hers|his|himself|herself)/gi;
+const genderedCount = (report) => (JSON.stringify(report || {}).match(GENDERED) || []).length;
 
 const short = (list, max, length) => (Array.isArray(list) ? list : [])
   .filter((x) => typeof x === 'string' && x.trim())
@@ -152,7 +155,7 @@ export const describeMeeting = asyncHandler(async (req, res, next) => {
 
   const language = Object.hasOwn(REPORT_LANGUAGE, req.body?.language) ? req.body.language : 'english';
   try {
-    const result = await generateJson({
+    const write = (extra = '') => generateJson({
       maxTokens: 8192,
       schema: REPORT_SCHEMA,
       system: `You write a clear report of a work meeting from its notes or transcript, for someone who was not there.
@@ -166,8 +169,14 @@ Return:
 Use only what the notes say. Never invent a name, a number, a date or an opinion. The notes may be in any language or a mix of languages, in any script; understand all of it. Keep people's names as they are written. ${REPORT_LANGUAGE[language]} ${GUARD}
 
 One rule above all the others: you do not know whether any person is a man or a woman, so the words he, she, him, her and his must not appear anywhere in the report. Repeat the person's name, or write "they" and "their".`,
-      user: `Meeting: ${meeting.title}\nDate: ${day(meeting.created_at)}\n\n<meeting_notes>\n${meeting.notes}\n</meeting_notes>`,
+      user: `Meeting: ${meeting.title}\nDate: ${day(meeting.created_at)}\n\n<meeting_notes>\n${meeting.notes}\n</meeting_notes>${extra}`,
     });
+    let result = await write();
+    // The writer sometimes still guesses he or she from a name: ask once more, and keep the better of the two
+    if (language === 'english' && genderedCount(result) > 0) {
+      const again = await write('\n\nYour last report used he, she, his or her. Write it again without any of those words: use each person\'s name or "they".').catch(() => null);
+      if (again?.overview && genderedCount(again) < genderedCount(result)) result = again;
+    }
     const overview = typeof result.overview === 'string' ? result.overview.trim().slice(0, 2000) : '';
     if (!overview) throw new Error('The AI returned an empty report');
     const group = (list, key) => (Array.isArray(list) ? list : [])

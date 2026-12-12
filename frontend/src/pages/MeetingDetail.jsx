@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
-import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeetingSeries, draftFollowUp, describeMeeting } from "../api/meetingApi";
+import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeetingSeries, draftFollowUp, describeMeeting, emailRecap, TRANSLATE_TO } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -40,6 +40,7 @@ const MeetingDetail = () => {
     const [offerRecap, setOfferRecap] = useState(() => Boolean(location.state?.offerRecap));
 
     const [describing, setDescribing] = useState(false);
+    const [emailing, setEmailing] = useState(false);
     const [reportLanguage, setReportLanguage] = useState("english");
 
     const handleDescribe = async () => {
@@ -144,6 +145,27 @@ const MeetingDetail = () => {
         .values()].sort((a, b) => (a.person ? 0 : 1) - (b.person ? 0 : 1) || b.count - a.count);
 
     const canDelete = meeting && (canManage || String(meeting.createdBy?.id || "") === String(user?.id || ""));
+
+    // Other people who still own open tasks from this meeting
+    const recapPeople = openByPerson.filter((entry) => entry.person && String(entry.person.id) !== String(user?.id || "")).length;
+
+    const handleEmailRecap = async () => {
+        const ok = await confirm({
+            title: "Email everyone their tasks?",
+            message: `${recapPeople} ${recapPeople === 1 ? "person gets" : "people each get"} an email listing the open tasks they own from this meeting.`,
+            confirmLabel: "Send emails",
+        });
+        if (!ok) return;
+        setEmailing(true);
+        try {
+            const { sent, failed } = (await emailRecap(currentWorkspace.id, meetingId)).data.data;
+            toast(failed ? "error" : "success", `Emailed ${sent} ${sent === 1 ? "person" : "people"}${failed ? `; ${failed} could not be sent` : ""}.`);
+        } catch (err) {
+            toast("error", err.response?.data?.message || "Could not send the emails. Please try again.");
+        } finally {
+            setEmailing(false);
+        }
+    };
 
     const handleDeleteNotes = async () => {
         const ok = await confirm({
@@ -310,6 +332,11 @@ const MeetingDetail = () => {
                                 <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md" style={{ background: "var(--bg-hover)", color: "var(--text-secondary)" }}>{count}</span>
                             </span>
                         ))}
+                        {canDelete && recapPeople > 0 && (
+                            <button type="button" onClick={handleEmailRecap} disabled={emailing} className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                {emailing ? "Sending…" : "Email each person their tasks"}
+                            </button>
+                        )}
                     </div>
                 )}
             </div>
@@ -377,8 +404,7 @@ const MeetingDetail = () => {
                             <div className="flex items-center gap-2 shrink-0">
                                 <label htmlFor="reportLanguage" className="sr-only">Language of the report</label>
                                 <select id="reportLanguage" value={reportLanguage} onChange={(e) => setReportLanguage(e.target.value)} disabled={describing} className="px-2 py-2 rounded-lg text-sm" style={{ border: "1px solid var(--border-primary)", background: "var(--bg-primary)", color: "var(--text-secondary)" }}>
-                                    <option value="english">In English</option>
-                                    <option value="hindi">In Hindi</option>
+                                    {TRANSLATE_TO.map(([value, label]) => <option key={value} value={value}>In {label}</option>)}
                                     <option value="same">In the notes' language</option>
                                 </select>
                                 <button type="button" onClick={handleDescribe} disabled={describing} className="px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50" style={meeting.report ? { border: "1px solid var(--border-primary)", color: "var(--text-secondary)" } : { background: "var(--accent-primary)", color: "var(--text-inverse)" }}>

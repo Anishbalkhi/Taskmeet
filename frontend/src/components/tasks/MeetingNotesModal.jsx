@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import usePermission from "../../hooks/usePermission";
 import { getWorkspaceMembers } from "../../api/workspaceApi";
 import { extractMeetingTasks, createTask, transcribeRecording, recordingType, MAX_RECORDING_MB } from "../../api/taskApi";
+import { TRANSLATE_TO } from "../../api/meetingApi";
 import { createMeeting, getMeetings } from "../../api/meetingApi";
 import { PRIORITY_OPTIONS, getStatus } from "./taskMeta";
 
@@ -70,6 +71,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const [series, setSeries] = useState("");
     const [seriesTouched, setSeriesTouched] = useState(false);
     const [listening, setListening] = useState(false); // a recording is being turned into text
+    const [recordingLanguage, setRecordingLanguage] = useState("spoken");
     const [recordingNote, setRecordingNote] = useState("");
     const fileRef = useRef(null);
 
@@ -176,7 +178,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
         setError("");
         setRecordingNote("");
         try {
-            const res = await transcribeRecording(currentWorkspace.id, file, type);
+            const res = await transcribeRecording(currentWorkspace.id, file, type, recordingLanguage);
             const { transcript, cutOff } = res.data.data;
             const joined = (notes.trim() ? `${notes.trim()}\n\n` : "") + transcript;
             const tooLong = joined.length > MAX_NOTES;
@@ -316,6 +318,11 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                                     {listening ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
                                     {listening ? "Listening to the recording…" : "Upload a recording"}
                                 </button>
+                                <label htmlFor="recordingLanguage" className="sr-only">Language to write the recording in</label>
+                                <select id="recordingLanguage" value={recordingLanguage} onChange={(e) => setRecordingLanguage(e.target.value)} disabled={busy || listening} className="px-2 py-2 rounded-lg text-sm shrink-0" style={{ border: "1px solid var(--border-primary)", background: "var(--bg-primary)", color: "var(--text-secondary)" }}>
+                                    <option value="spoken">Write as spoken</option>
+                                    {TRANSLATE_TO.map(([value, label]) => <option key={value} value={value}>Write in {label}</option>)}
+                                </select>
                                 <p className="text-xs flex-1 min-w-[12rem] leading-relaxed" aria-live="polite" style={{ color: recordingNote ? "var(--text-secondary)" : "var(--text-muted)" }}>
                                     {listening
                                         ? "This can take a minute or two. Keep this window open."

@@ -63,6 +63,15 @@
       <option value="spoken">The language spoken</option>
       <option value="english">English (translate everything)</option>
       <option value="hindi">Hindi (translate everything)</option>
+      <option value="marathi">Marathi</option>
+      <option value="gujarati">Gujarati</option>
+      <option value="bengali">Bengali</option>
+      <option value="punjabi">Punjabi</option>
+      <option value="tamil">Tamil</option>
+      <option value="telugu">Telugu</option>
+      <option value="kannada">Kannada</option>
+      <option value="malayalam">Malayalam</option>
+      <option value="urdu">Urdu</option>
     </select>
     <button id="start" type="button">Start listening</button>
     <p id="keys" style="font-size:12px" hidden></p>
@@ -80,6 +89,8 @@
       <span>You</span><div class="bar"><span id="youBar"></span></div>
     </div>
     <p id="speaking" hidden></p>
+    <p id="echo" hidden>Your microphone is picking up the call. Put on headphones, or other people's words are written under your name.</p>
+    <p id="unnamed" hidden>No speaker names yet. Turn on captions in Google Meet (the CC button) so MeetTask can read who is speaking.</p>
     <p id="noMic" hidden>Your microphone is not being heard. Allow it on the set-up page, then start again.</p>
     <div class="heard" id="heard" hidden></div>
     <button id="pause" class="quiet" type="button">Pause</button>

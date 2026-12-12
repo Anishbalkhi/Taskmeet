@@ -21,6 +21,8 @@ const meetingSchema = new mongoose.Schema({
     language: { type: String, default: '' },
     written_at: { type: Date, default: null },
   },
+  // When each person was last emailed their tasks from this meeting
+  recapSentAt: { type: Date, default: null },
   // Name of the repeating meeting this one belongs to (for example "Weekly sync"). Empty for a one-off.
   series: { type: String, trim: true, maxlength: 120, default: '' },
   workspace: { type: mongoose.Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },

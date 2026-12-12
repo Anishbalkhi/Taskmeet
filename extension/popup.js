@@ -179,6 +179,8 @@ const poll = async () => {
   $('callBar').style.width = paused ? '0' : barWidth(status.call);
   $('youBar').style.width = paused || status.you === null ? '0' : barWidth(status.you);
   $('noMic').hidden = status.you !== null;
+  $('echo').hidden = paused || !status.echo;
+  $('unnamed').hidden = paused || !status.unnamed;
   const speaking = Array.isArray(status.speaking) ? status.speaking : [];
   $('speaking').textContent = speaking.length ? `Speaking now: ${speaking.join(', ')}` : '';
   $('speaking').hidden = paused || !speaking.length;

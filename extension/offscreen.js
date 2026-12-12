@@ -125,6 +125,7 @@ const oneSpeaker = (text) => (/\bSpeaker\s+(?!1\b)\d+\s*:/i.test(text) ? text : 
 // remembers who spoke during it, in the order they first spoke.
 const MIN_SPOKE_SECONDS = 2;   // shorter than this is a cough or a blip
 const MAX_SPEAKERS = 10;
+const LOUD_LEVEL = 0.03;   // clearly someone talking, not room noise
 
 const sameAs = (a, b) => {
   const x = a.toLowerCase();
@@ -139,6 +140,8 @@ const noteSpeakers = (s, names) => {
     .slice(0, MAX_SPEAKERS);
   s.speakingNow = heard;
   s.speakingAt = Date.now();
+  s.watched = true;               // the meeting page is one MeetTask can read speakers from
+  if (heard.length) s.everNamed = true;
   if (s.paused) return;
   if (heard.length) call.marks.push({ at: Date.now(), names: heard });
   heard.forEach((name) => {
@@ -231,7 +234,7 @@ const start = async ({ streamId, token, workspaceId, api, me, language }) => {
   const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), channels, own, me: myName, language: ['english', 'hindi'].includes(language) ? language : 'spoken',
+    transcript: '', queue: Promise.resolve(), channels, own, me: myName, language: /^[a-z]{3,12}$/.test(language || '') ? language : 'spoken',
     activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
@@ -279,7 +282,13 @@ const start = async ({ streamId, token, workspaceId, api, me, language }) => {
       ch.measured = true;
       loudest = Math.max(loudest, peak);
       if (ch === call && peak > QUIET_LEVEL) s.lastCallSound = at;
+      ch.loudNow = peak > LOUD_LEVEL;
     });
+    // Is your microphone picking up the call (no headphones)? Then both are loud at the same moments.
+    if (call.loudNow) {
+      s.callLoud = (s.callLoud || 0) + 1;
+      if (own?.loudNow) s.bothLoud = (s.bothLoud || 0) + 1;
+    }
     if (loudest > QUIET_LEVEL) s.lastSound = at;
     s.activeMs += TICK_MS;
     if (s.activeMs >= MAX_MINUTES * 60000 || at - s.lastSound >= ALL_QUIET_STOP_MS || at - s.lastCallSound >= CALL_QUIET_STOP_MS) finish('');
@@ -387,6 +396,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       you: s.own ? s.own.now || 0 : null,
       tail: s.transcript ? s.transcript.split('\n').slice(-3) : [],
       speaking: Date.now() - (s.speakingAt || 0) < 2500 ? s.speakingNow : [],
+      // After 20 seconds of the call talking: is your microphone hearing it too, and has anyone been named?
+      echo: Boolean(s.own) && (s.callLoud || 0) >= 40 && (s.bothLoud || 0) / s.callLoud > 0.6,
+      unnamed: Boolean(s.watched) && !s.everNamed && (s.callLoud || 0) >= 40,
     } : null);
     return;
   }

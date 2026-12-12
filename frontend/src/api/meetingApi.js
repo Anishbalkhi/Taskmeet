@@ -13,6 +13,16 @@ export const createMeeting = (workspaceId, title, notes, series = "", extra = {}
 export const draftFollowUp = (workspaceId, meetingId) =>
     axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/follow-up`, {}, { timeout: 60000 });
 
+// Languages the notes and the report can be written in
+export const TRANSLATE_TO = [
+    ["english", "English"], ["hindi", "Hindi"], ["marathi", "Marathi"], ["gujarati", "Gujarati"], ["bengali", "Bengali"], ["punjabi", "Punjabi"],
+    ["tamil", "Tamil"], ["telugu", "Telugu"], ["kannada", "Kannada"], ["malayalam", "Malayalam"], ["urdu", "Urdu"],
+];
+
+// Emails each person the open tasks they own from this meeting
+export const emailRecap = (workspaceId, meetingId) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/email-recap`, {}, { timeout: 120000 });
+
 // A fuller description of one meeting: what was discussed, who said what, what is still open
 export const describeMeeting = (workspaceId, meetingId, language) =>
     axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/report`, { language }, { timeout: 120000 });

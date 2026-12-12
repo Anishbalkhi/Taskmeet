@@ -35,8 +35,8 @@ export const recordingType = (file) => {
 };
 
 // Sends the recording file itself and gets its transcript back. Slow for long recordings.
-export const transcribeRecording = (workspaceId, file, type) =>
-    axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/transcribe`, file, { headers: { "Content-Type": type }, timeout: 200000 });
+export const transcribeRecording = (workspaceId, file, type, language = "spoken") =>
+    axiosClient.post(`/workspaces/${workspaceId}/meeting-notes/transcribe`, file, { headers: { "Content-Type": type, "X-Notes-Language": language }, timeout: 200000 });
 
 // One part of a live meeting (about a minute of sound). Comes back empty when nobody spoke.
 export const transcribeLiveChunk = (workspaceId, blob) => {

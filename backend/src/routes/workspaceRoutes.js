@@ -10,7 +10,7 @@ import {
   removeMember
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
-import { extractMeetingTasks, transcribeRecording, createMeeting, getMeetings, getMeeting, deleteMeeting, deleteMeetingNotes, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
+import { extractMeetingTasks, transcribeRecording, createMeeting, getMeetings, getMeeting, deleteMeeting, deleteMeetingNotes, emailRecap, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
 import { draftFollowUp, describeMeeting, seriesAdvice, askWorkspace } from '../controllers/aiController.js';
 import rateLimit from '../middleware/rateLimit.js';
 
@@ -80,6 +80,15 @@ router.post('/:id/ask', aiLimit, askWorkspace);
 router.post('/:id/meeting-series/advice', aiLimit, seriesAdvice);
 router.post('/:id/meetings/:meetingId/follow-up', aiLimit, draftFollowUp);
 router.post('/:id/meetings/:meetingId/report', aiLimit, describeMeeting);
+
+// Sends real email to teammates, so it is kept rare
+const recapLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'You have emailed tasks a lot this hour. Please try again later.',
+  keyBy: (req) => String(req.user._id),
+});
+router.post('/:id/meetings/:meetingId/email-recap', recapLimit, emailRecap);
 
 router.post('/:id/meetings', createMeeting);
 router.get('/:id/meetings', getMeetings);
