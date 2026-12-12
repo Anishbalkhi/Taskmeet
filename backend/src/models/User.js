@@ -28,6 +28,9 @@ const userSchema = new mongoose.Schema({
   },
   email_verification_token: String,
   email_verification_expires: Date,
+  // Set when a second sign-up arrived for this address before anyone verified it: the password
+  // may be someone else's, so the person who opens the emailed link chooses it (see verifyEmail)
+  signup_contested: { type: Boolean, default: false },
   reset_password_token: String,
   reset_password_expires: Date,
   // Login tokens issued before this moment are rejected (see authMiddleware)

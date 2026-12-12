@@ -60,6 +60,9 @@ const register = asyncHandler(async (req, res, next) => {
     existing.password = hashedPassword;
     existing.email_verification_token = verificationToken;
     existing.email_verification_expires = expiresAt;
+    // Two sign-ups for one unproven address: nobody can tell whose password this is.
+    // Whoever opens the emailed link will choose the password instead (see verifyEmail).
+    existing.signup_contested = true;
     existing.reset_password_token = undefined;
     existing.reset_password_expires = undefined;
     await existing.save();
@@ -193,6 +196,7 @@ const auth0Login = asyncHandler(async (req, res, next) => {
     user.email_verification_expires = undefined;
     user.reset_password_token = undefined;
     user.reset_password_expires = undefined;
+    user.signup_contested = false;
     user.is_email_verified = true;
     await user.save();
   }
@@ -217,7 +221,9 @@ const verifyEmail = asyncHandler(async (req, res, next) => {
   // Opening the same link again (double click, mail scanner) is a success, not a failure.
   // The token is kept until it expires so that second visit can still be recognised.
   if (user.is_email_verified) {
-    return res.json({ success: true, message: 'Email already verified' });
+    // Still waiting for the password to be chosen (see below): the same link keeps leading there
+    const setPassword = user.reset_password_token === token && !!user.reset_password_expires && user.reset_password_expires.getTime() > Date.now();
+    return res.json({ success: true, message: 'Email already verified', ...(setPassword ? { setPassword: true } : {}) });
   }
 
   if (!user.email_verification_expires || user.email_verification_expires.getTime() <= Date.now()) {
@@ -225,6 +231,16 @@ const verifyEmail = asyncHandler(async (req, res, next) => {
   }
 
   user.is_email_verified = true;
+  if (user.signup_contested) {
+    // More than one sign-up used this address, so the stored password may belong to someone who
+    // does not own it. Throw it away: the emailed link, which only the owner has, now sets the password.
+    user.password = await bcrypt.hash(generateToken(), 10);
+    user.signup_contested = false;
+    user.reset_password_token = token;
+    user.reset_password_expires = new Date(Date.now() + 60 * 60 * 1000);
+    await user.save();
+    return res.json({ success: true, setPassword: true, message: 'Email verified. Choose your password to finish.' });
+  }
   await user.save();
 
   res.json({ success: true, message: 'Email verified successfully' });
@@ -284,8 +300,12 @@ const resetPassword = asyncHandler(async (req, res, next) => {
   user.reset_password_expires = undefined;
   // Using the emailed reset link proves they own the address, so no separate verification is needed
   user.is_email_verified = true;
-  user.email_verification_token = undefined;
-  user.email_verification_expires = undefined;
+  // When the verification link itself was used to choose the password, it is kept until it
+  // expires, so opening that email again says "already verified" instead of failing
+  if (user.email_verification_token !== token) {
+    user.email_verification_token = undefined;
+    user.email_verification_expires = undefined;
+  }
   await user.save();
 
   res.json({ success: true, message: 'Password reset successfully' });

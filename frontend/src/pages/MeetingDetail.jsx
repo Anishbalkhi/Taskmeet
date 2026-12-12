@@ -49,7 +49,7 @@ const MeetingDetail = () => {
             const res = await describeMeeting(currentWorkspace.id, meetingId, reportLanguage);
             setMeeting((current) => (current ? { ...current, report: res.data.data } : current));
         } catch (err) {
-            toast("error", err.response?.data?.message || (err.code === "ECONNABORTED" ? "Writing the report took too long. Please try again." : "Could not write the report. Please try again."));
+            toast(err.response?.data?.message || (err.code === "ECONNABORTED" ? "Writing the report took too long. Please try again." : "Could not write the report. Please try again."), "error");
         } finally {
             setDescribing(false);
         }
@@ -62,7 +62,7 @@ const MeetingDetail = () => {
             setFollowUp(res.data.data);
             setCopied(false);
         } catch (err) {
-            toast("error", err.response?.data?.message || "Could not draft the follow-up. Please try again.");
+            toast(err.response?.data?.message || "Could not draft the follow-up. Please try again.", "error");
         } finally {
             setDrafting(false);
         }
@@ -74,7 +74,7 @@ const MeetingDetail = () => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
-            toast("error", "Could not copy. Select the text and copy it yourself.");
+            toast("Could not copy. Select the text and copy it yourself.", "error");
         }
     };
 
@@ -159,9 +159,9 @@ const MeetingDetail = () => {
         setEmailing(true);
         try {
             const { sent, failed } = (await emailRecap(currentWorkspace.id, meetingId)).data.data;
-            toast(failed ? "error" : "success", `Emailed ${sent} ${sent === 1 ? "person" : "people"}${failed ? `; ${failed} could not be sent` : ""}.`);
+            toast(`Emailed ${sent} ${sent === 1 ? "person" : "people"}${failed ? `; ${failed} could not be sent` : ""}.`, failed ? "error" : "success");
         } catch (err) {
-            toast("error", err.response?.data?.message || "Could not send the emails. Please try again.");
+            toast(err.response?.data?.message || "Could not send the emails. Please try again.", "error");
         } finally {
             setEmailing(false);
         }

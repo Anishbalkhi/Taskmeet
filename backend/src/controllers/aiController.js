@@ -135,7 +135,7 @@ const REPORT_LANGUAGE = {
 };
 
 // English words that guess whether someone is a man or a woman
-const GENDERED = /(he|she|him|her|hers|his|himself|herself)/gi;
+const GENDERED = /\b(he|she|him|her|hers|his|himself|herself)\b/gi;
 const genderedCount = (report) => (JSON.stringify(report || {}).match(GENDERED) || []).length;
 
 const short = (list, max, length) => (Array.isArray(list) ? list : [])

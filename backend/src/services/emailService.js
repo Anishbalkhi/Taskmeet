@@ -134,8 +134,8 @@ export const sendWorkspaceInviteEmail = async (toEmail, toName, inviterName, wor
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <h2 style="color: #1a1a1a;">You're invited!</h2>
         <p style="color: #555;">
-          <strong>${inviterName}</strong> invited you to join
-          <strong>"${workspaceName}"</strong> on MeetTask as a <strong>${roleLabel}</strong>.
+          <strong>${escapeHtml(inviterName)}</strong> invited you to join
+          <strong>"${escapeHtml(workspaceName)}"</strong> on MeetTask as a <strong>${roleLabel}</strong>.
         </p>
         <a href="${loginUrl}"
            style="display: inline-block; background: #1a1a1a; color: white; padding: 12px 24px;

@@ -22,6 +22,8 @@ export const WorkspaceProvider = ({ children }) => {
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [taskLoading, setTaskLoading] = useState(false);
+    // True when the list of workspaces could not be loaded at all: not the same as having none
+    const [loadFailed, setLoadFailed] = useState(false);
 
     // Guards against a slow response from a previous workspace overwriting the current one
     const taskRequest = useRef(0);
@@ -38,11 +40,24 @@ export const WorkspaceProvider = ({ children }) => {
             setCurrentWorkspace(null);
             setTasks([]);
             setLoading(true);
+            setLoadFailed(false);
             return;
         }
         try {
             if (!silent) setLoading(true);
-            const res = await getAllWorkspaces();
+            // The server can take a while to wake up, so the first load gets two more tries
+            let res = null;
+            for (let attempt = 0; ; attempt += 1) {
+                try {
+                    res = await getAllWorkspaces();
+                    break;
+                } catch (error) {
+                    const refused = error.response && error.response.status < 500;
+                    if (silent || refused || attempt >= 2) throw error;
+                    await new Promise((resolve) => setTimeout(resolve, 2000));
+                }
+            }
+            setLoadFailed(false);
             const workspaceList = res.data.data || [];
             setWorkspaces(workspaceList);
             if (workspaceList.length > 0) {
@@ -60,6 +75,8 @@ export const WorkspaceProvider = ({ children }) => {
             }
         } catch (error) {
             console.error("Failed to fetch workspaces", error);
+            // A failed background refresh keeps what is on screen
+            if (!silent) setLoadFailed(true);
         } finally {
             if (!silent) setLoading(false);
         }
@@ -152,6 +169,7 @@ export const WorkspaceProvider = ({ children }) => {
                 tasks,
                 setTasks,
                 loading,
+                loadFailed,
                 taskLoading,
                 refreshTasks,
                 addWorkspaceObj,

@@ -14,6 +14,8 @@ const VerifyEmail = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    let timer = null;
+    let left = false;
     const verifyEmail = async () => {
       const token = searchParams.get("token");
 
@@ -24,14 +26,21 @@ const VerifyEmail = () => {
       }
 
       try {
-        await verifyEmailApi(token);
+        const res = await verifyEmailApi(token);
+        if (left) return;
+        // This address was signed up more than once, so whoever opened the emailed link picks the password
+        if (res.data?.setPassword) {
+          setStatus("password");
+          return;
+        }
         setStatus("success");
 
         // Redirect to login after 3 seconds
-        setTimeout(() => {
+        timer = setTimeout(() => {
           navigate("/login");
         }, 3000);
       } catch (err) {
+        if (left) return;
         setStatus("error");
         setError(
           err.response?.data?.message ||
@@ -41,6 +50,10 @@ const VerifyEmail = () => {
     };
 
     verifyEmail();
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
   }, [searchParams, navigate]);
 
   return (
@@ -98,6 +111,29 @@ const VerifyEmail = () => {
                   style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
                 >
                   Go to Login
+                </Link>
+              </>
+            )}
+
+            {/* Verified, but the password has to be chosen by whoever holds the emailed link */}
+            {status === "password" && (
+              <>
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 bounce-in">
+                  <CheckCircle className="w-8 h-8 text-green-600" />
+                </div>
+                <h1 className="text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
+                  Email verified!
+                </h1>
+                <p className="mb-6" style={{ color: 'var(--text-secondary)' }}>
+                  This address was signed up more than once, so to keep your account safe, choose your password now. It replaces any password typed at sign-up.
+                </p>
+
+                <Link
+                  to={`/reset-password?token=${encodeURIComponent(searchParams.get("token") || "")}`}
+                  className="inline-flex items-center justify-center px-6 py-2.5 rounded font-medium transition-all text-sm magnetic-hover"
+                  style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)' }}
+                >
+                  Choose my password
                 </Link>
               </>
             )}

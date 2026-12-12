@@ -106,7 +106,8 @@ const sendPart = (blob, loud, channel, who = [], timeline = '') => {
       } else {
         channel.quiet += 1;
       }
-      if (s.transcript.length > MAX_TRANSCRIPT) finish('', true);
+      // Ended from outside this queue, so the parts still being recorded are sent before the end
+      if (s.transcript.length > MAX_TRANSCRIPT) setTimeout(() => finish('This meeting reached the longest length MeetTask can write down, so listening stopped. Start again to carry on in a new meeting.'), 0);
     } catch {
       channel.lost += 1;
     }

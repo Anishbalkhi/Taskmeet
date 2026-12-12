@@ -21,6 +21,9 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('setup.html') });
 });
 
+// Chrome was closed or crashed in the middle of a meeting: nothing is listening any more, so say so
+chrome.runtime.onStartup.addListener(() => { sync().catch(() => {}); });
+
 const reset = async (problem = '') => {
   await chrome.storage.local.set({ state: IDLE, problem });
   badge(problem ? '!' : '');
@@ -242,6 +245,7 @@ const fromPopup = {
 // Keyboard shortcut: pause or carry on without opening the pop-up
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== 'toggle-pause') return;
+  await sync().catch(() => {});   // never "pause" a meeting that is no longer being heard
   const state = await getState();
   if (state.phase === 'listening') await pause();
   else if (state.phase === 'paused') await resume();
@@ -283,7 +287,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // From the Google Meet page: should it remind the person that MeetTask is not listening?
   if (message.type === 'meet-joined') {
     if (!sender.tab || !(sender.url || '').startsWith('https://meet.google.com/')) return undefined;
-    Promise.all([getState(), chrome.storage.local.get(['token', 'workspaceId', 'saveTo']), chrome.commands.getAll()]).then(([state, stored, commands]) => {
+    sync().catch(() => {}).then(() => Promise.all([getState(), chrome.storage.local.get(['token', 'workspaceId', 'saveTo']), chrome.commands.getAll()])).then(([state, stored, commands]) => {
+      // The meeting page was reloaded while MeetTask listens to it: the reload removed the part that
+      // reads who is speaking, so put it back (it does nothing when it is already there)
+      if (state.phase !== 'idle' && sender.tab.id === state.tabId) {
+        chrome.scripting.executeScript({ target: { tabId: state.tabId }, func: watchSpeakers }).catch(() => {});
+      }
       sendResponse({
         listening: state.phase !== 'idle',
         connected: Boolean(stored.token && (stored.saveTo || stored.workspaceId)),
@@ -305,7 +314,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id) return undefined;
     (async () => {
       const named = (await getState()).title || '';
-      await reset(message.notes ? '' : (message.problem || ''));
+      await reset(message.problem || '');   // why it ended is shown even when notes were made
       if (message.stats) await chrome.storage.local.set({ last: message.stats });
       if (message.signIn) await chrome.storage.local.remove('token');
       if (!message.notes) return;
