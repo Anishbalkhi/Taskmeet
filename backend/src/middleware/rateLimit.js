@@ -1,7 +1,8 @@
 // Small in-memory request limiter for the sign-in, email and AI endpoints.
 // Counts attempts per visitor and email address (or per whatever `keyBy` returns);
 // resets after the window passes.
-const rateLimit = ({ windowMs, max, message, keyBy }) => {
+// `failuresOnly` gives the attempt back when the request succeeds, so signing in correctly never locks anyone out.
+const rateLimit = ({ windowMs, max, message, keyBy, failuresOnly = false }) => {
   const hits = new Map();
 
   const sweep = setInterval(() => {
@@ -27,6 +28,11 @@ const rateLimit = ({ windowMs, max, message, keyBy }) => {
     if (entry.count > max) {
       res.set('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
       return res.status(429).json({ success: false, message });
+    }
+    if (failuresOnly) {
+      res.on('finish', () => {
+        if (res.statusCode < 400 && hits.get(key) === entry) entry.count = Math.max(0, entry.count - 1);
+      });
     }
     next();
   };

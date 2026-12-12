@@ -6,6 +6,17 @@ import axiosClient from "../api/axiosClient";
 
 const AuthContext = createContext();
 
+// The page someone was sent to before they had signed in (see ProtectedRoute). Used once.
+export const takeReturnTo = () => {
+  try {
+    const page = sessionStorage.getItem("returnTo") || "";
+    sessionStorage.removeItem("returnTo");
+    return page.startsWith("/dashboard") ? page : "/dashboard";
+  } catch {
+    return "/dashboard";
+  }
+};
+
 const saveProfile = (profile) => localStorage.setItem("user_profile", JSON.stringify(profile));
 
 export const AuthProvider = ({ children }) => {
@@ -75,7 +86,7 @@ export const AuthProvider = ({ children }) => {
         const res = await auth0LoginApi(claims.__raw);
         startSession(res.data.token, res.data.user);
         if (["/", "/login", "/register"].includes(location.pathname)) {
-          navigate("/dashboard", { replace: true });
+          navigate(takeReturnTo(), { replace: true });
         }
       } catch (err) {
         sessionStorage.setItem("authNotice", err.response?.data?.message || "Sign-in with Auth0 failed. Please try again.");

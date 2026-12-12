@@ -29,10 +29,12 @@ const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 // An open task is worth asking about when it is past its due date or nobody has touched it for a
 // week, unless someone confirmed within the last week that it is still being worked on.
-export const needsCheck = (task, now = Date.now()) => {
+// `day` is the calendar day where the person is ("2026-12-13"); without it the server's own day is used.
+export const needsCheck = (task, now = Date.now(), day = '') => {
   if (task.status === 'Completed') return false;
   if (task.checkedAt && now - new Date(task.checkedAt).getTime() < STALE_AFTER_MS) return false;
-  const today = new Date(now);
+  // Due dates are stored as midnight UTC of the chosen day, so "today" is compared the same way
+  const today = day ? new Date(`${day}T00:00:00Z`) : new Date(now);
   today.setUTCHours(0, 0, 0, 0);
   const overdue = !!task.dueDate && new Date(task.dueDate) < today;
   const untouched = now - new Date(task.updated_at || task.created_at).getTime() >= STALE_AFTER_MS;
@@ -42,10 +44,14 @@ export const needsCheck = (task, now = Date.now()) => {
 const idOf = (value) => String(value?._id || value || '');
 
 // One reminder a week per workspace, for the person whose tasks have gone quiet. Never blocks the request.
-const remindAboutStaleTasks = async (user, workspace, tasks) => {
+const reminding = new Set();   // two page loads at once must not both write the reminder
+const remindAboutStaleTasks = async (user, workspace, tasks, day) => {
+  const key = `${user._id}|${workspace._id}`;
+  if (reminding.has(key)) return;
+  reminding.add(key);
   try {
     const me = String(user._id);
-    const mine = tasks.filter(t => needsCheck(t) && (t.assignedTo ? idOf(t.assignedTo) === me : idOf(t.createdBy) === me));
+    const mine = tasks.filter(t => needsCheck(t, Date.now(), day) && (t.assignedTo ? idOf(t.assignedTo) === me : idOf(t.createdBy) === me));
     if (!mine.length) return;
     const recent = await Notification.exists({
       recipient: user._id,
@@ -63,6 +69,8 @@ const remindAboutStaleTasks = async (user, workspace, tasks) => {
     });
   } catch (err) {
     console.warn('Could not create stale-task reminder:', err.message);
+  } finally {
+    reminding.delete(key);
   }
 };
 
@@ -145,9 +153,11 @@ export const getWorkspaceTasks = asyncHandler(async (req, res, next) => {
     .populate('meeting', 'title')
     .sort({ created_at: -1 });
 
-  remindAboutStaleTasks(req.user, workspace, tasks);
+  // The person's own calendar day, so "overdue" matches what their screen shows
+  const day = typeof req.query.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.today) && !Number.isNaN(Date.parse(req.query.today)) ? req.query.today : '';
+  remindAboutStaleTasks(req.user, workspace, tasks, day);
 
-  res.json({ success: true, data: tasks.map(formatTask) });
+  res.json({ success: true, data: tasks.map((task) => formatTask(task, day)) });
 });
 
 export const getUserTasks = asyncHandler(async (req, res) => {
@@ -229,6 +239,10 @@ export const updateTask = asyncHandler(async (req, res, next) => {
   }
 
   const assigneeChanged = assignedTo !== undefined && String(assignedTo || '') !== String(task.assignedTo || '');
+  // Taking someone else off a task is assigning too: only managers, or the person themselves
+  if (assigneeChanged && !assignedTo && String(task.assignedTo) !== String(req.user._id) && !MANAGER_ROLES.includes(member.role)) {
+    return next(new ErrorResponse('Only admins and managers can take a task away from someone else', 403));
+  }
   if (assigneeChanged && assignedTo) {
     if (!findMember(workspace, assignedTo)) {
       return next(new ErrorResponse('Assignee is not a member of this workspace', 400));
@@ -273,7 +287,7 @@ export const deleteTask = asyncHandler(async (req, res, next) => {
   res.json({ success: true, message: 'Task deleted' });
 });
 
-function formatTask(task) {
+function formatTask(task, day = '') {
   return {
     id: task._id.toString(),
     title: task.title,
@@ -295,6 +309,6 @@ function formatTask(task) {
       : null,
     created_at: task.created_at,
     updated_at: task.updated_at,
-    needsCheck: needsCheck(task),
+    needsCheck: needsCheck(task, Date.now(), day),
   };
 }

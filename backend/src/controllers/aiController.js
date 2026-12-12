@@ -257,7 +257,8 @@ export const seriesAdvice = asyncHandler(async (req, res, next) => {
   const verdict = judgeSeries(rows);
   const open = tasks.filter((t) => t.status !== 'Completed');
 
-  if (aiIsConfigured() && verdict.verdict !== 'pending') {
+  // Only a meeting that is failing gets asked "why is the work not getting done"
+  if (aiIsConfigured() && ['fix', 'cancel'].includes(verdict.verdict)) {
     try {
       const result = await generateJson({
         maxTokens: 2048,
@@ -317,7 +318,10 @@ export const askWorkspace = asyncHandler(async (req, res, next) => {
   ].filter(Boolean).join('\n')).join('\n\n');
 
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    // The person's own calendar day when the site sent it
+    const today = typeof req.body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) && !Number.isNaN(Date.parse(req.body.today))
+      ? req.body.today
+      : new Date().toISOString().slice(0, 10);
     const result = await generateJson({
       maxTokens: 2048,
       schema: ASK_SCHEMA,

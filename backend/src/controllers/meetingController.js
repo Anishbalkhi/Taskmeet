@@ -266,9 +266,13 @@ export const emailRecap = asyncHandler(async (req, res, next) => {
   if (!people.length) return next(new ErrorResponse('Nobody else has open tasks from this meeting.', 400));
   if (!emailIsConfigured()) return next(new ErrorResponse('Email is not set up on this server, so nothing was sent.', 503));
 
-  // Marked before sending, so two clicks cannot send two rounds
-  meeting.recapSentAt = new Date();
-  await meeting.save();
+  // Marked before sending, in one step, so two clicks at the same moment cannot send two rounds
+  const mark = new Date();
+  const claimed = await Meeting.findOneAndUpdate(
+    { _id: meeting._id, $or: [{ recapSentAt: null }, { recapSentAt: { $exists: false } }, { recapSentAt: { $lte: new Date(mark.getTime() - RECAP_WAIT_MS) } }] },
+    { recapSentAt: mark },
+  );
+  if (!claimed) return next(new ErrorResponse('These tasks were emailed a few minutes ago. Wait ten minutes before sending again.', 429));
 
   let sent = 0;
   for (const { person, tasks: own } of people) {
@@ -278,7 +282,7 @@ export const emailRecap = asyncHandler(async (req, res, next) => {
         senderName: req.user.name || 'A teammate',
         workspaceName: workspace.name,
         tasks: own.slice(0, 30),
-        url: `${appUrl()}/dashboard/meetings/${meeting._id}`,
+        url: `${appUrl()}/dashboard/meetings/${meeting._id}?ws=${workspace._id}`,
       });
       sent += 1;
     } catch (error) {
@@ -286,8 +290,8 @@ export const emailRecap = asyncHandler(async (req, res, next) => {
     }
   }
   if (!sent) {
-    meeting.recapSentAt = null;
-    await meeting.save();
+    // Only this attempt's own mark is taken back
+    await Meeting.updateOne({ _id: meeting._id, recapSentAt: mark }, { recapSentAt: null });
     return next(new ErrorResponse('The emails could not be sent. Please try again later.', 502));
   }
   res.json({ success: true, data: { sent, failed: people.length - sent } });
@@ -417,7 +421,8 @@ export const updateMeetingSeries = asyncHandler(async (req, res, next) => {
   if (!isCreator && !MANAGER_ROLES.includes(requester.role)) {
     return next(new ErrorResponse('Only the person who added this meeting, admins and managers can change it', 403));
   }
-  if (req.body.series !== undefined && typeof req.body.series !== 'string') {
+  // Left out entirely (an empty or mistyped request) must not quietly take the meeting out of its series
+  if (typeof req.body.series !== 'string') {
     return next(new ErrorResponse('Repeating meeting name must be text', 400));
   }
   const series = cleanSeries(req.body.series);

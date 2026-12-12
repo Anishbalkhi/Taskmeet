@@ -122,6 +122,9 @@ const resolveZone = (name, fallback) => {
   const cleaned = String(name || '').replace(/^"|"$/g, '');
   const zone = WINDOWS_ZONES[cleaned] || cleaned;
   if (zone && zoneFormatter(zone)) return zone;
+  // Older Outlook names a zone by its distance from UTC: "(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi"
+  const distance = /^\((?:UTC|GMT)\s*([+-])(\d{2}):?(\d{2})\)/i.exec(cleaned);
+  if (distance && zoneFormatter(`${distance[1]}${distance[2]}:${distance[3]}`)) return `${distance[1]}${distance[2]}:${distance[3]}`;
   return fallback && zoneFormatter(fallback) ? fallback : 'UTC';
 };
 
@@ -166,7 +169,8 @@ const readEvents = (text) => {
   let depth = 0; // inside an alarm or other block nested in the event
 
   for (const line of lines) {
-    const match = /^([A-Za-z0-9-]+)((?:;[^:]*)?):(.*)$/.exec(line);
+    // A quoted setting may hold a colon, as in TZID="(UTC+05:30) Chennai, Kolkata"
+    const match = /^([A-Za-z0-9-]+)((?:;(?:"[^"]*"|[^":])*)?):(.*)$/.exec(line);
     if (!match) continue;
     const name = match[1].toUpperCase();
     const params = match[2];
@@ -193,7 +197,7 @@ const readEvents = (text) => {
     else if (name === 'DTSTART') { event.start = readStamp(value); event.zone = zoneParam; }
     else if (name === 'DTEND') event.end = readStamp(value);
     else if (name === 'RECURRENCE-ID') event.recurrenceId = readStamp(value);
-    else if (name === 'EXDATE') value.split(',').forEach((part) => { const stamp = readStamp(part); if (stamp) event.exdates.push(stamp.wall); });
+    else if (name === 'EXDATE') value.split(',').forEach((part) => { const stamp = readStamp(part); if (stamp) event.exdates.push(stamp); });
   }
   return { events, calendarZone };
 };
@@ -290,7 +294,9 @@ export const eventsFromIcs = (text, now = Date.now()) => {
   const to = now + DAYS_AHEAD * DAY_MS;
 
   // A single changed meeting inside a repeating one arrives as its own entry
-  const moved = new Set(events.filter((e) => e.recurrenceId && e.uid).map((e) => `${e.uid}|${e.recurrenceId.wall}`));
+  const moved = events.filter((e) => e.recurrenceId && e.uid);
+  // An exception can be written in UTC while the meeting itself is in a named zone: compare both as clock time there
+  const clockIn = (stamp, zone) => (stamp.utc && zone !== 'UTC' ? stamp.wall + zoneOffset(stamp.wall, zone) : stamp.wall);
 
   const found = [];
   for (const event of events) {
@@ -309,9 +315,12 @@ export const eventsFromIcs = (text, now = Date.now()) => {
       // A day of slack covers the difference between clock time and UTC
       let lastWall = to + DAY_MS;
       if (rule.until) lastWall = Math.min(lastWall, rule.until.utc ? rule.until.wall + zoneOffset(rule.until.wall, zone) : rule.until.wall + (rule.until.allDay ? DAY_MS - 1 : 0));
-      const skipped = new Set(event.exdates);
+      const skipped = new Set([
+        ...event.exdates.map((stamp) => clockIn(stamp, zone)),
+        ...moved.filter((e) => e.uid === event.uid).map((e) => clockIn(e.recurrenceId, zone)),
+      ]);
       for (const wall of occurrences(event.start.wall, rule, lastWall)) {
-        if (skipped.has(wall) || moved.has(`${event.uid}|${wall}`)) continue;
+        if (skipped.has(wall)) continue;
         push(wall, true);
       }
     } else {

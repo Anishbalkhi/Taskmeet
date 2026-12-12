@@ -1,7 +1,13 @@
 import axiosClient from "./axiosClient";
 
+// The calendar day where the person is, so "overdue" and "today" mean their day and not the server's
+export const localDay = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+
 export const getTasks = (workspaceId) => 
-    axiosClient.get(`/workspaces/${workspaceId}/tasks`);
+    axiosClient.get(`/workspaces/${workspaceId}/tasks`, { params: { today: localDay() } });
 
 export const getUserTasks = () => 
     axiosClient.get("/tasks");

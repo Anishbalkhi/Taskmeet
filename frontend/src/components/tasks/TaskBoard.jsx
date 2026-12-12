@@ -368,13 +368,17 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText, ba
         return [...seen.values()];
     }, [tasks]);
 
+    // A person picked in one workspace means nothing in the next one, or once they hold no tasks:
+    // the filter would stay on, unseen, and hide every task. So it only counts while that person is listed.
+    const activeAssignee = filterAssignee === "all" || filterAssignee === "none" || assignees.some((a) => a.id === filterAssignee) ? filterAssignee : "all";
+
     const filtered = tasks.filter((task) =>
         (filterStatus === "all" || getStatus(task.status).value === filterStatus) &&
-        (filterAssignee === "all" || (filterAssignee === "none" ? !task.assignedTo : task.assignedTo?.id === filterAssignee)) &&
+        (activeAssignee === "all" || (activeAssignee === "none" ? !task.assignedTo : task.assignedTo?.id === activeAssignee)) &&
         taskMatchesSearch(task, search)
     );
 
-    const hasFilters = filterStatus !== "all" || filterAssignee !== "all" || !!search;
+    const hasFilters = filterStatus !== "all" || activeAssignee !== "all" || !!search;
     const clearFilters = () => { setFilterStatus("all"); setFilterAssignee("all"); setSearch(""); };
     const loading = workspaceLoading || taskLoading;
 
@@ -567,7 +571,7 @@ const TaskBoard = ({ title, subtitle, tasks, showAssignee = false, emptyText, ba
 
                     {showAssignee && (
                         <div className="relative">
-                            <select value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} aria-label="Filter by assignee" className="pl-3 pr-7 py-1.5 text-sm rounded-lg appearance-none cursor-pointer focus:outline-none" style={selectStyle}>
+                            <select value={activeAssignee} onChange={(e) => setFilterAssignee(e.target.value)} aria-label="Filter by assignee" className="pl-3 pr-7 py-1.5 text-sm rounded-lg appearance-none cursor-pointer focus:outline-none" style={selectStyle}>
                                 <option value="all">Everyone</option>
                                 <option value="none">Unassigned</option>
                                 {assignees.map((a) => <option key={a.id} value={a.id}>{a.name || a.email}</option>)}

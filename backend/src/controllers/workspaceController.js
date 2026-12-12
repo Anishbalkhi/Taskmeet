@@ -186,11 +186,13 @@ export const removeMember = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Only the workspace owner can remove an admin', 403));
   }
 
-  workspace.members = workspace.members.filter(m => String(m.user) !== String(target.user));
-  await workspace.save();
+  // Taken out in one step, so someone accepting an invite at the same moment is not dropped
+  await Workspace.updateOne({ _id: workspace._id }, { $pull: { members: { user: target.user } } });
 
   // Their tasks stay in the workspace but go back to unassigned
   await Task.updateMany({ workspace: workspace._id, assignedTo: target.user }, { assignedTo: null });
+  // They no longer see this workspace, so its task notices go too
+  await Notification.deleteMany({ recipient: target.user, workspace: workspace._id, type: { $in: ['task_assigned', 'task_stale'] } });
 
   res.json({ success: true, message: leaving ? 'You left the workspace' : 'Member removed' });
 });

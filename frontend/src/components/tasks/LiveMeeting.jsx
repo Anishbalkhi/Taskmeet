@@ -40,9 +40,11 @@ const LiveMeeting = ({ isOpen, onClose, onDone }) => {
     const finishRef = useRef(() => {});
     const scrollRef = useRef(null);
     const discarded = useRef(false);
+    const run = useRef(0);   // which recording this is: parts still being written for an earlier one are dropped
 
     useEffect(() => {
         if (!isOpen) return;
+        run.current += 1;
         setPhase("setup");
         setLink("");
         setTitle("");
@@ -90,11 +92,13 @@ const LiveMeeting = ({ isOpen, onClose, onDone }) => {
     const sendPart = (blob, loud) => {
         if (blob.size < 2000 || !loud) return;   // nothing was said in this part
         const workspaceId = currentWorkspace.id;
+        const mine = run.current;
         setWaiting((n) => n + 1);
         // One after another, so the transcript stays in the order things were said
         queue.current = queue.current.then(async () => {
             try {
                 const res = await transcribeLiveChunk(workspaceId, blob);
+                if (mine !== run.current) return;   // discarded, and maybe started again, while this was written
                 const text = (res.data?.data?.transcript || "").trim();
                 if (text) {
                     transcriptRef.current = transcriptRef.current ? `${transcriptRef.current}\n${text}` : text;
@@ -103,9 +107,9 @@ const LiveMeeting = ({ isOpen, onClose, onDone }) => {
                     if (transcriptRef.current.length > MAX_TRANSCRIPT) finishRef.current("The transcript is full, so listening stopped.");
                 }
             } catch (err) {
-                setNote(err.response?.data?.message || "One part could not be written down. Still listening.");
+                if (mine === run.current) setNote(err.response?.data?.message || "One part could not be written down. Still listening.");
             } finally {
-                setWaiting((n) => n - 1);
+                if (mine === run.current) setWaiting((n) => n - 1);
             }
         });
     };
@@ -248,6 +252,7 @@ const LiveMeeting = ({ isOpen, onClose, onDone }) => {
 
     const discard = () => {
         discarded.current = true;
+        run.current += 1;
         shutDown();
         onClose();
     };

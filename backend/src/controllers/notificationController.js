@@ -21,7 +21,8 @@ export const getNotifications = asyncHandler(async (req, res) => {
   }));
   const notifications = [...latest, ...olderPendingInvites];
 
-  const unreadCount = await Notification.countDocuments({ recipient: req.user._id, read: false });
+  // Counted from what is listed, so the badge never points at something the list does not show
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   res.json({
     success: true,

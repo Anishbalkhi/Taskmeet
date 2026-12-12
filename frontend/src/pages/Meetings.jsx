@@ -200,7 +200,9 @@ const Meetings = () => {
     }, [currentWorkspace?.id, meetingIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Verdicts depend on which tasks are done, so reload them when that changes
-    const doneKey = (tasks || []).filter((t) => t.meeting?.id && t.status === "Completed").length;
+    // ...and when a meeting's tasks are added or deleted, which changes the totals too
+    const fromMeetings = (tasks || []).filter((t) => t.meeting?.id);
+    const doneKey = `${fromMeetings.length}:${fromMeetings.filter((t) => t.status === "Completed").length}`;
     const seriesKey = meetings.map((m) => `${m.id}:${m.series || ""}`).join(",");
 
     useEffect(() => {

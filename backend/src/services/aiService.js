@@ -42,14 +42,16 @@ const askGemini = async ({ system, user, schema, maxTokens }) => {
     }),
   });
 
-  let response = await send(true);
+  let withSchema = true;
+  let response = await send(withSchema);
   // A model that does not take the schema field still returns JSON; the prompt describes the shape
-  if (response.status === 400) response = await send(false);
+  if (response.status === 400) { withSchema = false; response = await send(withSchema); }
   // Google answers 503 when the model is busy; it usually works a moment later
   for (const waitMs of [1500, 3000]) {
     if (response.status !== 503) break;
     await new Promise((resolve) => setTimeout(resolve, waitMs));
-    response = await send(true);
+    response = await send(withSchema);
+    if (response.status === 400 && withSchema) { withSchema = false; response = await send(withSchema); }
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
@@ -158,7 +160,14 @@ Keep the same lines in the same order. A line may start with a label such as "As
 export const transcribeAudio = async ({ buffer, mimeType, language = 'spoken', speakers = [] }) => {
   if (!ONE_STEP.includes(language) && TRANSLATE_TO[language]) {
     const heard = await transcribeAudio({ buffer, mimeType, language: 'spoken', speakers });
-    return heard.text ? { ...heard, text: await translateText(heard.text, TRANSLATE_TO[language]) } : heard;
+    if (!heard.text) return heard;
+    // What was heard is worth more than its translation: if translating fails, keep the words as spoken
+    try {
+      return { ...heard, text: await translateText(heard.text, TRANSLATE_TO[language]) };
+    } catch (error) {
+      logAiError('Translation AI', error);
+      return heard;
+    }
   }
   if (!canTranscribe()) throw new Error('No Gemini key is configured');
   const model = process.env.GEMINI_AUDIO_MODEL || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
@@ -191,6 +200,8 @@ export const transcribeAudio = async ({ buffer, mimeType, language = 'spoken', s
   if (data.promptFeedback?.blockReason) throw new Error(`Gemini blocked the request (${data.promptFeedback.blockReason})`);
   const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts || []).map((part) => part.text || '').join('').trim();
+  // Finishing normally with nothing written means there was nothing to write down
+  if (!text && candidate?.finishReason === 'STOP') return { text: '', cutOff: false };
   if (!text) throw new Error(`The AI returned no transcript (${candidate?.finishReason || 'no candidate'})`);
   return { text: text === 'NO_SPEECH' ? '' : text, cutOff: candidate?.finishReason === 'MAX_TOKENS' };
 };

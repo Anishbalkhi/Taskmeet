@@ -123,26 +123,35 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
         if (e) e.preventDefault();
         if (loading) return;
         if (!formData.title.trim()) { setTitleError(true); titleRef.current?.focus(); return; }
-        onSubmit({
+        const all = {
             title: formData.title.trim(),
             description: formData.description,
             priority: formData.priority,
             status: formData.status,
             dueDate: formData.dueDate,
             assignedTo: formData.assignedTo || null,
-        });
-    }, [formData, loading, onSubmit]);
+        };
+        if (!task) { onSubmit(all); return; }
+        // Editing: send only what was changed here, so a teammate's newer change to another
+        // field (a status they just set, a new assignee) is not put back to what this form opened with
+        const opened = formFromTask(task);
+        const before = { ...opened, title: opened.title.trim(), assignedTo: opened.assignedTo || null };
+        onSubmit(Object.fromEntries(Object.entries(all).filter(([key, value]) => value !== before[key])));
+    }, [formData, loading, onSubmit, task]);
+
+    // While a save is on its way the form stays open, so a failure is seen and not lost
+    const close = useCallback(() => { if (!loading) onClose(); }, [loading, onClose]);
 
     // Ctrl/Cmd+Enter submits, Escape closes
     useEffect(() => {
         if (!isOpen) return;
         const handler = (e) => {
-            if (e.key === "Escape") onClose();
+            if (e.key === "Escape") close();
             else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") handleSubmit();
         };
         window.addEventListener("keydown", handler);
         return () => window.removeEventListener("keydown", handler);
-    }, [isOpen, onClose, handleSubmit]);
+    }, [isOpen, close, handleSubmit]);
 
     const inputStyle = {
         background: "var(--input-bg)",
@@ -159,7 +168,7 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.12 }}
                     className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-                    onClick={onClose}
+                    onClick={close}
                 >
                     <motion.div
                         role="dialog"
@@ -180,7 +189,7 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
                             </h2>
                             <div className="flex items-center gap-3">
                                 <span className="text-xs max-sm:hidden block" style={{ color: "var(--text-muted)" }}>Ctrl+Enter to save · Esc to close</span>
-                                <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg transition-colors hover:bg-[var(--bg-hover)]" style={{ color: "var(--text-tertiary)" }}>
+                                <button onClick={close} aria-label="Close" className="p-1.5 rounded-lg transition-colors hover:bg-[var(--bg-hover)]" style={{ color: "var(--text-tertiary)" }}>
                                     <X className="w-4 h-4" />
                                 </button>
                             </div>
@@ -367,7 +376,7 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
                         <div className="px-5 sm:px-6 py-4 flex items-center justify-end gap-3 shrink-0" style={{ borderTop: "1px solid var(--border-primary)" }}>
                             <button
                                 type="button"
-                                onClick={onClose}
+                                onClick={close}
                                 className="px-4 py-2 text-sm rounded-lg font-medium transition-colors hover:bg-[var(--bg-hover)]"
                                 style={{ color: "var(--text-secondary)" }}
                             >

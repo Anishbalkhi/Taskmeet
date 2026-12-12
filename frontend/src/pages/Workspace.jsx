@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Link2, Copy, Users, X, Check, Settings as SettingsIcon, Mail, UserPlus, Loader2, ChevronDown, Building2, LogOut, Trash2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
@@ -47,6 +47,10 @@ const WorkspaceSettings = () => {
     useEffect(() => {
         if (currentWorkspace) fetchMembers();
         setWorkspaceName(currentWorkspace?.name || "");
+        // The invite form belongs to the workspace it was filled in for
+        setInviteRole("member");
+        setInviteEmail("");
+        setInviteResults([]);
     }, [currentWorkspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Members have no Invite tab; fall back to Members if it disappears (e.g. after switching workspace)
@@ -71,15 +75,18 @@ const WorkspaceSettings = () => {
         }
     };
 
+    // Only the newest request may fill the list: a slow answer for the workspace just left must not
+    const membersRequest = useRef(0);
     const fetchMembers = async () => {
+        const request = ++membersRequest.current;
         try {
             setLoadingMembers(true);
             const res = await getWorkspaceMembers(currentWorkspace.id);
-            setMembers(res.data.data || []);
+            if (request === membersRequest.current) setMembers(res.data.data || []);
         } catch {
-            showToast("error", "Failed to load members");
+            if (request === membersRequest.current) showToast("error", "Failed to load members");
         } finally {
-            setLoadingMembers(false);
+            if (request === membersRequest.current) setLoadingMembers(false);
         }
     };
 

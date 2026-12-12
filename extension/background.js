@@ -231,6 +231,8 @@ const stop = async (fromTabId) => {
   if (!(await hasOffscreen())) return reset();
   // People may have joined since the start. Only possible when End is pressed on the meeting tab itself.
   if (fromTabId === state.tabId) await notePeople(state.tabId);
+  // The meeting may have ended by itself while this waited: do not mark it "finishing" again
+  if ((await getState()).phase === 'idle') return undefined;
   await setState({ ...state, phase: 'finishing' });
   badge('...', '#5f6368');
   toOffscreen({ type: 'stop' });
@@ -279,7 +281,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.origin !== APP && !(sender.url || '').startsWith(`${APP}/`)) return undefined;
     chrome.storage.local.get('handoff').then(({ handoff }) => {
       if (handoff) chrome.storage.local.remove('handoff');
-      sendResponse(handoff || null);
+      // Only while it is fresh: an old one would pop up days later as a new meeting. It stays under Recent meetings.
+      const fresh = handoff && Date.now() - (handoff.at || 0) < 30 * 60000;
+      sendResponse(fresh ? handoff : null);
     });
     return true;
   }
@@ -294,7 +298,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.scripting.executeScript({ target: { tabId: state.tabId }, func: watchSpeakers }).catch(() => {});
       }
       sendResponse({
-        listening: state.phase !== 'idle',
+        listening: state.phase !== 'idle' && state.tabId === sender.tab.id,   // this call, not some other tab
         connected: Boolean(stored.token && (stored.saveTo || stored.workspaceId)),
         shortcut: commands.find((c) => c.name === '_execute_action')?.shortcut || '',
       });
@@ -320,7 +324,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!message.notes) return;
       const { saveTo, workspaceId, people = [] } = await chrome.storage.local.get(['saveTo', 'workspaceId', 'people']);
       const workspace = saveTo || workspaceId || '';
-      const notes = people.length ? `People in the call: ${people.join(', ')}\n${message.notes}` : message.notes;
+      // 60,000 characters is the most MeetTask saves for one meeting
+      const notes = (people.length ? `People in the call: ${people.join(', ')}\n${message.notes}` : message.notes).slice(0, 60000);
       await chrome.storage.local.remove('draft');
       await remember({ title: named || message.title, notes, workspace });
       await openInMeetTask(named || message.title, notes, workspace);

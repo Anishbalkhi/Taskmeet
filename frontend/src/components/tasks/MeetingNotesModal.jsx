@@ -74,9 +74,16 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const [recordingLanguage, setRecordingLanguage] = useState("spoken");
     const [recordingNote, setRecordingNote] = useState("");
     const fileRef = useRef(null);
+    // What the notes box holds right now, and which opening of this pop-up is on screen: a recording
+    // takes a minute or two to read, and by then the person may have typed more, or closed and reopened it
+    const notesRef = useRef("");
+    useEffect(() => { notesRef.current = notes; }, [notes]);
+    const opening = useRef(0);
+    const savedNotes = useRef("");   // the notes the saved meeting was made from
 
     useEffect(() => {
         if (!isOpen) return;
+        opening.current += 1;
         setStep("notes");
         setNotes((preset?.notes || "").slice(0, MAX_NOTES));
         setRows([]);
@@ -139,6 +146,8 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
 
     const findTasks = async () => {
         if (!notes.trim()) { setError("Paste your meeting notes first."); return; }
+        // Different notes after "Back to notes" are a different meeting: do not add them to the one already saved
+        if (meetingId && notes !== savedNotes.current) setMeetingId(null);
         setBusy(true);
         setError("");
         try {
@@ -178,9 +187,12 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
         setError("");
         setRecordingNote("");
         try {
+            const openedAs = opening.current;
             const res = await transcribeRecording(currentWorkspace.id, file, type, recordingLanguage);
+            if (openedAs !== opening.current) return;   // closed and opened again meanwhile: not these notes
             const { transcript, cutOff } = res.data.data;
-            const joined = (notes.trim() ? `${notes.trim()}\n\n` : "") + transcript;
+            const typed = notesRef.current.trim();   // including anything typed while the recording was read
+            const joined = (typed ? `${typed}\n\n` : "") + transcript;
             const tooLong = joined.length > MAX_NOTES;
             setNotes(joined.slice(0, MAX_NOTES));
             setRecordingNote(cutOff
@@ -212,6 +224,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                 const res = await createMeeting(currentWorkspace.id, meetingTitle.trim(), notes, seriesValue.trim(), readOut);
                 savedMeetingId = res.data.data.id;
                 setMeetingId(savedMeetingId);
+                savedNotes.current = notes;
             } catch (err) {
                 setBusy(false);
                 setError(err.response?.data?.message || "Could not save the meeting. Please try again.");

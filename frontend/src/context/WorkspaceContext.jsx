@@ -62,11 +62,15 @@ export const WorkspaceProvider = ({ children }) => {
             setWorkspaces(workspaceList);
             if (workspaceList.length > 0) {
                 const savedId = localStorage.getItem("selectedWorkspaceId");
-                const next = (savedId && workspaceList.find((w) => w.id === savedId)) || workspaceList[0];
-                // Keep the same object when nothing changed so tasks aren't refetched needlessly
-                setCurrentWorkspace((prev) =>
-                    prev && prev.id === next.id && prev.role === next.role && prev.name === next.name ? prev : next
-                );
+                setCurrentWorkspace((prev) => {
+                    // The workspace open in this tab stays open: another tab choosing a different one
+                    // (which changes the saved choice) must not switch this tab under the person
+                    const next = (prev && workspaceList.find((w) => w.id === prev.id))
+                        || (savedId && workspaceList.find((w) => w.id === savedId))
+                        || workspaceList[0];
+                    // Keep the same object when nothing changed so tasks aren't refetched needlessly
+                    return prev && prev.id === next.id && prev.role === next.role && prev.name === next.name ? prev : next;
+                });
             } else {
                 taskRequest.current += 1;
                 shownWorkspaceId.current = null;
@@ -114,8 +118,7 @@ export const WorkspaceProvider = ({ children }) => {
         } catch (error) {
             if (requestId !== taskRequest.current) return;
             console.error("Failed to fetch tasks", error);
-            // A failed background refresh keeps the tasks already on screen
-            if (!silent) setTasks([]);
+            // A failed refresh keeps the tasks already on screen
         } finally {
             if (requestId === taskRequest.current) setTaskLoading(false);
         }
@@ -140,7 +143,8 @@ export const WorkspaceProvider = ({ children }) => {
     }, [token, currentWorkspace, fetchTasksForWorkspace]);
 
     const refreshTasks = useCallback(async () => {
-        await fetchTasksForWorkspace(currentWorkspace);
+        // In the background: the list stays on screen (and keeps its place) while the fresh one loads
+        await fetchTasksForWorkspace(currentWorkspace, { silent: true });
     }, [currentWorkspace, fetchTasksForWorkspace]);
 
     const addWorkspaceObj = (ws) => {

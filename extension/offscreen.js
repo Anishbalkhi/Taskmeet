@@ -11,6 +11,7 @@ const ALL_QUIET_STOP_MS = 3 * 60000;     // nothing from the call or the microph
 const CALL_QUIET_STOP_MS = 10 * 60000;   // nothing from the call itself: you have most likely left it
 
 let session = null;
+let pendingPause = false;   // Pause pressed while listening was still starting up
 let knownName = '';   // the person's name can arrive before listening has fully begun
 
 const defaultTitle = () => `Meeting on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
@@ -26,12 +27,26 @@ const spotTasks = async () => {
   if (!s) return { problem: 'MeetTask is not listening.' };
   if (!s.transcript.trim()) return { tasks: [], note: 'Nothing has been written down yet. The first part takes about 20 seconds.' };
   if (s.spotted && (s.spotted.from === s.transcript || Date.now() - s.spotted.at < TASKS_EVERY_MS)) return s.spotted.result;
+  // A look that failed counts too, and two pop-ups asking at once share one look
+  if (s.spotFailed && Date.now() - s.spotFailed.at < TASKS_EVERY_MS) return s.spotFailed.result;
+  if (s.spotting) return s.spotting;
+  s.spotting = lookForTasks(s).then((result) => {
+    s.spotting = null;
+    s.spotFailed = result.problem ? { at: Date.now(), result } : null;
+    return result;
+  });
+  return s.spotting;
+};
+
+const lookForTasks = async (s) => {
   const headers = { Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' };
   try {
     if (!s.members) {
       const list = await fetch(`${s.api}/workspaces/${s.workspaceId}/members`, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      s.members = new Map((list?.data || []).map((m) => [String(m.id), String(m.name || '')]));
+      // Kept only when it arrived: a failed fetch is tried again at the next look
+      if (list?.data) s.members = new Map(list.data.map((m) => [String(m.id), String(m.name || '')]));
     }
+    const members = s.members || new Map();
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const from = s.transcript;
@@ -41,7 +56,7 @@ const spotTasks = async () => {
     if (!res.ok) return { problem: body?.message || 'Could not look for tasks just now.' };
     const tasks = (body?.data?.tasks || []).slice(0, 20).map((t) => ({
       title: String(t.title || '').slice(0, 140),
-      owner: t.assignedTo ? (s.members.get(String(t.assignedTo)) || '') : '',
+      owner: t.assignedTo ? (members.get(String(t.assignedTo)) || '') : '',
       due: t.dueDate ? String(t.dueDate).slice(0, 10) : '',
     })).filter((t) => t.title);
     const result = { tasks, note: tasks.length ? '' : 'No tasks heard yet.' };
@@ -272,9 +287,13 @@ const start = async ({ streamId, token, workspaceId, api, me, language }) => {
     s.partTimer = setInterval(s.nextPart, PART_MS);
   }, FIRST_PART_MS);
 
+  s.lastTick = Date.now();
   s.tick = setInterval(() => {
-    if (s.paused) return;
     const at = Date.now();
+    // Chrome can slow this timer down in a hidden page, so time is taken from the clock, not counted in ticks
+    const passed = Math.min(at - s.lastTick, 5000);
+    s.lastTick = at;
+    if (s.paused) return;
     let loudest = 0;
     channels.forEach((ch) => {
       const peak = peakOf(ch.meter, samples);
@@ -288,15 +307,22 @@ const start = async ({ streamId, token, workspaceId, api, me, language }) => {
     // Is your microphone picking up the call (no headphones)? Then both are loud at the same moments.
     if (call.loudNow) {
       s.callLoud = (s.callLoud || 0) + 1;
-      if (own?.loudNow) s.bothLoud = (s.bothLoud || 0) + 1;
+      // The last minute or so counts most, so the warning goes away soon after headphones go on
+      s.recentCall = (s.recentCall || 0) * 0.98 + 1;
+      s.recentBoth = (s.recentBoth || 0) * 0.98 + (own?.loudNow ? 1 : 0);
     }
     if (loudest > QUIET_LEVEL) s.lastSound = at;
-    s.activeMs += TICK_MS;
+    s.activeMs += passed;
     if (s.activeMs >= MAX_MINUTES * 60000 || at - s.lastSound >= ALL_QUIET_STOP_MS || at - s.lastCallSound >= CALL_QUIET_STOP_MS) finish('');
   }, TICK_MS);
 
   // Closing the meeting tab ends the meeting
   tab.getTracks().forEach((track) => track.addEventListener('ended', () => finish('')));
+
+  if (pendingPause) {
+    pendingPause = false;
+    pause();
+  }
 };
 
 // Nothing is recorded or sent while paused. The call keeps playing to the person.
@@ -357,6 +383,7 @@ const finish = async (problem, fromQueue = false) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'offscreen') return;
   if (message.type === 'start') {
+    pendingPause = false;
     start(message).catch((error) => {
       session = null;
       chrome.runtime.sendMessage({ target: 'background', type: 'finished', notes: '', problem: `Could not listen to this tab (${error?.message || 'unknown problem'}).` });
@@ -398,12 +425,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       tail: s.transcript ? s.transcript.split('\n').slice(-3) : [],
       speaking: Date.now() - (s.speakingAt || 0) < 2500 ? s.speakingNow : [],
       // After 20 seconds of the call talking: is your microphone hearing it too, and has anyone been named?
-      echo: Boolean(s.own) && (s.callLoud || 0) >= 40 && (s.bothLoud || 0) / s.callLoud > 0.6,
+      echo: Boolean(s.own) && (s.callLoud || 0) >= 40 && (s.recentBoth || 0) / (s.recentCall || 1) > 0.6,
       unnamed: Boolean(s.watched) && !s.everNamed && (s.callLoud || 0) >= 40,
     } : null);
     return;
   }
-  if (message.type === 'pause') pause();
-  if (message.type === 'resume') resume();
+  if (message.type === 'pause') {
+    if (session) pause();
+    else pendingPause = true;   // still starting: pause as soon as it has
+  }
+  if (message.type === 'resume') {
+    pendingPause = false;
+    resume();
+  }
   if (message.type === 'stop') finish('');
 });

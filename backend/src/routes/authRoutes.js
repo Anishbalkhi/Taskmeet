@@ -18,7 +18,7 @@ import {
 const router = express.Router();
 
 const MINUTE = 60 * 1000;
-const loginLimit = rateLimit({ windowMs: 15 * MINUTE, max: 10, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+const loginLimit = rateLimit({ windowMs: 15 * MINUTE, max: 10, failuresOnly: true, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 const registerLimit = rateLimit({ windowMs: 60 * MINUTE, max: 5, message: 'Too many sign-up attempts for this email. Please try again in an hour.' });
 const emailLimit = rateLimit({ windowMs: 60 * MINUTE, max: 5, message: 'Too many emails requested. Please try again in an hour.' });
 

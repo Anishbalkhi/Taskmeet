@@ -6,9 +6,12 @@
   try {
     const params = new URLSearchParams(location.search);
     const wanted = params.get('workspace') || '';
-    if (/^[a-f0-9]{24}$/.test(wanted)) {
+    // Only on the page the extension itself opens, and the rest of the address is left as it was
+    if (location.pathname === '/dashboard/meetings' && /^[a-f0-9]{24}$/.test(wanted)) {
       localStorage.setItem('selectedWorkspaceId', wanted);
-      history.replaceState(null, '', location.pathname);
+      params.delete('workspace');
+      const rest = params.toString();
+      history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
     }
   } catch {
     // storage blocked: the site keeps the workspace it had

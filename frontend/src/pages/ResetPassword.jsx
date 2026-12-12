@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { resetPasswordApi } from "../api/authApi";
 import { ArrowLeft, Lock } from "lucide-react";
@@ -15,6 +15,9 @@ const ResetPassword = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  // Leaving the page by hand must not be followed by a late jump to the sign-in page
+  const redirect = useRef(null);
+  useEffect(() => () => clearTimeout(redirect.current), []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,7 +43,7 @@ const ResetPassword = () => {
     try {
       await resetPasswordApi(token, form.password);
       setSuccess(true);
-      setTimeout(() => navigate("/login"), 2500);
+      redirect.current = setTimeout(() => navigate("/login"), 2500);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to reset password. The link may have expired.");
     } finally {

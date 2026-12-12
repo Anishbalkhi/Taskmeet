@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Trash2, Repeat, Sparkles, Copy, Check, Loader2, X } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
@@ -18,7 +18,14 @@ const MeetingDetail = () => {
     const { meetingId } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
-    const { currentWorkspace, tasks, refreshTasks, loading: workspaceLoading } = useWorkspace();
+    const { currentWorkspace, workspaces, setCurrentWorkspace, tasks, refreshTasks, loading: workspaceLoading } = useWorkspace();
+    // An emailed link says which workspace the meeting is in, for people who last used another one
+    const [searchParams] = useSearchParams();
+    const linkedWorkspace = workspaces.find((w) => w.id === searchParams.get("ws")) || null;
+    const mustSwitch = !!linkedWorkspace && linkedWorkspace.id !== currentWorkspace?.id;
+    useEffect(() => {
+        if (!workspaceLoading && mustSwitch) setCurrentWorkspace(linkedWorkspace);
+    }, [workspaceLoading, mustSwitch]); // eslint-disable-line react-hooks/exhaustive-deps
     const { user } = useAuth();
     const { canChangeStatus } = useTaskActions();
     const canManage = usePermission("deleteAnyTask");
@@ -79,7 +86,7 @@ const MeetingDetail = () => {
     };
 
     useEffect(() => {
-        if (workspaceLoading) return;
+        if (workspaceLoading || mustSwitch) return;
         if (!currentWorkspace) { setLoading(false); setError("Pick a workspace to see its meetings."); return; }
         let cancelled = false;
         setLoading(true);
@@ -95,7 +102,7 @@ const MeetingDetail = () => {
             })
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-    }, [currentWorkspace?.id, meetingId, workspaceLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [currentWorkspace?.id, meetingId, workspaceLoading, mustSwitch]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The other meetings, to know how many later ones this meeting's open items have survived
     useEffect(() => {

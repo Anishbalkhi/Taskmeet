@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, takeReturnTo } from "../context/AuthContext";
 import { ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import AnimatedBackground from "../components/common/AnimatedBackground";
@@ -31,7 +31,7 @@ const Login = () => {
 
     try {
       await login(form.email, form.password);
-      navigate("/dashboard");
+      navigate(takeReturnTo());
     } catch (err) {
       setNeedsVerification(err.response?.data?.code === "EMAIL_NOT_VERIFIED");
       setError(err.response?.data?.message || "Could not sign in. Please try again.");

@@ -1,4 +1,5 @@
 import axiosClient from "./axiosClient";
+import { localDay } from "./taskApi";
 
 export const getMeetings = (workspaceId) =>
     axiosClient.get(`/workspaces/${workspaceId}/meetings`);
@@ -31,7 +32,7 @@ export const getSeriesAdvice = (workspaceId, series) =>
     axiosClient.post(`/workspaces/${workspaceId}/meeting-series/advice`, { series }, { timeout: 60000 });
 
 export const askWorkspace = (workspaceId, question) =>
-    axiosClient.post(`/workspaces/${workspaceId}/ask`, { question }, { timeout: 60000 });
+    axiosClient.post(`/workspaces/${workspaceId}/ask`, { question, today: localDay() }, { timeout: 60000 });
 
 // Verdict for each repeating meeting. Owners, admins and managers only.
 export const getMeetingSeries = (workspaceId) =>

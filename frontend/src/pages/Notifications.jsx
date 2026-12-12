@@ -253,7 +253,7 @@ const Notifications = () => {
                         </button>
                         {unreadCount > 0 && (
                             <button
-                                onClick={markAllRead}
+                                onClick={async () => { if (!(await markAllRead())) toast("Could not mark them as read. Please try again.", "error"); }}
                                 aria-label="Mark all read"
                                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
                                 style={{ background: "var(--bg-primary)", border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}

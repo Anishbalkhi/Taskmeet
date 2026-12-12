@@ -37,10 +37,16 @@ export const NotificationProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 
+  // Returns false when the server could not be reached, so the page can say so
   const markAllRead = async () => {
-    await apiMarkAllRead();
+    try {
+      await apiMarkAllRead();
+    } catch {
+      return false;
+    }
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
     setUnreadCount(0);
+    return true;
   };
 
   return (
