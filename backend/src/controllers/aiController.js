@@ -4,7 +4,7 @@ import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { aiIsConfigured, generateJson, logAiError } from '../services/aiService.js';
-import { judgeSeries } from './meetingController.js';
+import { judgeSeries, formatReport } from './meetingController.js';
 
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
 const STATUS_LABEL = { Todo: 'To do', InProgress: 'In progress', Blocked: 'Blocked', Completed: 'Completed' };
@@ -96,6 +96,99 @@ Use only the facts you are given. Never invent a name, a date, a decision or a t
     }
   }
   res.json({ success: true, data: { message: plainFollowUp(meeting, tasks), method: 'basic' } });
+});
+
+/* ---------- a fuller description of one meeting ---------- */
+
+const lines = (max, each) => ({ type: 'array', items: { type: 'string' }, description: `At most ${max}. ${each}` });
+const REPORT_SCHEMA = {
+  type: 'object',
+  properties: {
+    overview: { type: 'string', description: 'One paragraph of four to six sentences' },
+    topics: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { title: { type: 'string' }, points: lines(5, 'One sentence each') },
+        required: ['title', 'points'],
+        additionalProperties: false,
+      },
+    },
+    people: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, points: lines(4, 'One sentence each') },
+        required: ['name', 'points'],
+        additionalProperties: false,
+      },
+    },
+    questions: lines(8, 'One open question each'),
+  },
+  required: ['overview', 'topics', 'people', 'questions'],
+  additionalProperties: false,
+};
+
+const REPORT_LANGUAGE = {
+  english: 'Write the report in English, whatever language the notes are in.',
+  hindi: 'Write the report in Hindi, in Devanagari script, whatever language the notes are in.',
+  same: 'Write the report in the main language of the notes.',
+};
+
+const short = (list, max, length) => (Array.isArray(list) ? list : [])
+  .filter((x) => typeof x === 'string' && x.trim())
+  .slice(0, max)
+  .map((x) => x.trim().slice(0, length));
+
+export const describeMeeting = asyncHandler(async (req, res, next) => {
+  const { workspace } = await loadWorkspace(req, next);
+  if (!workspace) return;
+  if (!VALID_ID.test(req.params.meetingId)) return next(new ErrorResponse('Meeting not found', 404));
+
+  const meeting = await Meeting.findOne({ _id: req.params.meetingId, workspace: workspace._id });
+  if (!meeting) return next(new ErrorResponse('Meeting not found', 404));
+  if (!meeting.notes?.trim()) return next(new ErrorResponse('This meeting has no notes left to describe.', 400));
+  if (!aiIsConfigured()) return next(new ErrorResponse('The full report needs the AI, which is not set up on this server.', 503));
+
+  const language = Object.hasOwn(REPORT_LANGUAGE, req.body?.language) ? req.body.language : 'english';
+  try {
+    const result = await generateJson({
+      maxTokens: 8192,
+      schema: REPORT_SCHEMA,
+      system: `You write a clear report of a work meeting from its notes or transcript, for someone who was not there.
+
+Return:
+- overview: one paragraph of four to six sentences: why the meeting happened, what was discussed, and where things stand at the end.
+- topics: each subject that was discussed, in the order it came up. Give each a short title and two to five points: what was said, any concern or disagreement, and how it ended.
+- people: one entry for each person who spoke, with one to four points on what they said, asked for or agreed to do. Write each point without a subject, starting with a verb in the past tense, like "Asked who will book the venue." Use the names as the notes write them. Leave out labels such as "Speaker 1" or "Others in the call" unless the notes name nobody at all. Leave the list empty when the notes do not show who said what.
+- questions: questions that were raised and not answered, or things left undecided. An empty list when there are none.
+
+Use only what the notes say. Never invent a name, a number, a date or an opinion. The notes may be in any language or a mix of languages, in any script; understand all of it. Keep people's names as they are written. ${REPORT_LANGUAGE[language]} ${GUARD}
+
+One rule above all the others: you do not know whether any person is a man or a woman, so the words he, she, him, her and his must not appear anywhere in the report. Repeat the person's name, or write "they" and "their".`,
+      user: `Meeting: ${meeting.title}\nDate: ${day(meeting.created_at)}\n\n<meeting_notes>\n${meeting.notes}\n</meeting_notes>`,
+    });
+    const overview = typeof result.overview === 'string' ? result.overview.trim().slice(0, 2000) : '';
+    if (!overview) throw new Error('The AI returned an empty report');
+    const group = (list, key) => (Array.isArray(list) ? list : [])
+      .filter((x) => x && typeof x[key] === 'string' && x[key].trim())
+      .slice(0, 12)
+      .map((x) => ({ [key]: x[key].trim().slice(0, 120), points: short(x.points, 6, 400) }))
+      .filter((x) => x.points.length);
+    meeting.report = {
+      overview,
+      topics: group(result.topics, 'title'),
+      people: group(result.people, 'name'),
+      questions: short(result.questions, 8, 300),
+      language,
+      written_at: new Date(),
+    };
+    await meeting.save();
+    res.json({ success: true, data: formatReport(meeting.report) });
+  } catch (error) {
+    logAiError('Meeting report AI', error);
+    next(new ErrorResponse(error?.status === 429 ? 'The AI is busy right now. Try again in a minute.' : 'The report could not be written. Please try again.', 502));
+  }
 });
 
 /* ---------- advice for a repeating meeting ---------- */

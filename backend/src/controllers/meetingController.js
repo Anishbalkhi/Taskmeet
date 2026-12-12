@@ -4,7 +4,7 @@ import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
 import { extractTasksFromNotes } from '../services/meetingNotesService.js';
-import { canTranscribe, transcribeAudio, logAiError } from '../services/aiService.js';
+import { canTranscribe, transcribeAudio, logAiError, NOTE_LANGUAGES } from '../services/aiService.js';
 
 const MAX_NOTES_LENGTH = 60000;
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
@@ -66,6 +66,40 @@ const AUDIO_TYPES = {
 
 // Turns an uploaded recording into text. Nothing is saved: the text goes back to the notes box,
 // where the user reads it and then runs the normal "find tasks" step.
+// The language the person wants the words written in
+const readLanguage = (req) => {
+  const asked = String(req.headers['x-notes-language'] || '').toLowerCase();
+  return NOTE_LANGUAGES.includes(asked) ? asked : 'spoken';
+};
+
+// Who the meeting screen showed as speaking, second by second: "0-12=Asha Verma;12-30=Asha Verma|Rohan Mehta".
+// It comes from a web page, so only plain names get through, and no more than ten people.
+const SPEAKER_NAME = /^[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’-]{0,59}$/u;
+const MAX_SPEAKERS = 10;
+const readSpeakers = (req) => {
+  const raw = String(req.headers['x-speakers'] || '');
+  if (!raw || raw.length > 8000) return [];
+  let text = '';
+  try { text = decodeURIComponent(raw); } catch { return []; }
+  const known = new Set();
+  const out = [];
+  for (const piece of text.split(';').slice(0, 150)) {
+    const match = piece.match(/^(\d{1,4})-(\d{1,4})=(.+)$/s);
+    if (!match) continue;
+    const from = Number(match[1]);
+    const to = Number(match[2]);
+    if (to <= from || to > 1200) continue;
+    const names = match[3].split('|').map((n) => n.trim()).filter((n) => SPEAKER_NAME.test(n)).filter((n) => {
+      if (known.has(n)) return true;
+      if (known.size >= MAX_SPEAKERS) return false;
+      known.add(n);
+      return true;
+    });
+    if (names.length) out.push({ from, to, names });
+  }
+  return out;
+};
+
 export const transcribeRecording = asyncHandler(async (req, res, next) => {
   const workspace = await Workspace.findById(req.params.id);
   if (!workspace) return next(new ErrorResponse('Workspace not found', 404));
@@ -80,11 +114,12 @@ export const transcribeRecording = asyncHandler(async (req, res, next) => {
   if (!canTranscribe()) return next(new ErrorResponse('Recordings cannot be read on this server yet, because it has no Gemini key. Paste your notes instead.', 503));
 
   try {
-    const { text, cutOff } = await transcribeAudio({ buffer: req.body, mimeType });
+    const speakers = req.livePart ? readSpeakers(req) : [];
+    const { text, cutOff } = await transcribeAudio({ buffer: req.body, mimeType, language: readLanguage(req), speakers });
     // A quiet minute in a live meeting is normal, not a mistake
     if (!text && req.livePart) return res.json({ success: true, data: { transcript: '', cutOff: false } });
     if (!text) return next(new ErrorResponse('No speech was found in that recording.', 422));
-    res.json({ success: true, data: { transcript: text, cutOff } });
+    res.json({ success: true, data: { transcript: text, cutOff, named: speakers.length > 0 } });
   } catch (error) {
     logAiError('Transcription AI', error);
     const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -102,6 +137,16 @@ export const transcribeRecording = asyncHandler(async (req, res, next) => {
 const findRequester = (workspace, userId) =>
   workspace?.members.find(m => String(m.user) === String(userId));
 
+// The longer description of a meeting, written on request
+export const formatReport = (report) => (report?.overview ? {
+  overview: report.overview,
+  topics: (report.topics || []).map((t) => ({ title: t.title, points: t.points || [] })),
+  people: (report.people || []).map((p) => ({ name: p.name, points: p.points || [] })),
+  questions: report.questions || [],
+  language: report.language || 'english',
+  written_at: report.written_at || null,
+} : null);
+
 const formatMeeting = (meeting, withNotes = false) => ({
   id: meeting._id.toString(),
   title: meeting.title,
@@ -112,7 +157,7 @@ const formatMeeting = (meeting, withNotes = false) => ({
     ? { id: meeting.createdBy._id.toString(), name: meeting.createdBy.name, email: meeting.createdBy.email }
     : null,
   created_at: meeting.created_at,
-  ...(withNotes ? { notes: meeting.notes } : {}),
+  ...(withNotes ? { notes: meeting.notes, report: formatReport(meeting.report) } : {}),
 });
 
 // Saves the meeting the tasks came from, so each task can point back to it

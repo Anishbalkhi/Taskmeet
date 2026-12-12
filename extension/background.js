@@ -148,7 +148,7 @@ const watchSpeakers = () => {
 
     let listening = false;
     try {
-      listening = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'speakers', names: [...names].slice(0, 6) })) === true;
+      listening = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'speakers', names: [...names].slice(0, 10) })) === true;
     } catch {
       listening = false;
     }
@@ -183,7 +183,7 @@ const meetingName = (title, url) => {
 };
 
 const start = async (tabId) => {
-  const { token, workspaceId, saveTo, me } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo', 'me']);
+  const { token, workspaceId, saveTo, me, language } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo', 'me', 'language']);
   const workspace = saveTo || workspaceId;
   if (!token || !workspace) throw new Error('Connect your MeetTask account first.');
   if ((await getState()).phase !== 'idle') return;
@@ -200,7 +200,7 @@ const start = async (tabId) => {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   await chrome.storage.local.set({ state: { phase: 'listening', startedAt: Date.now(), pausedTotal: 0, pausedAt: 0, tabId, title: meetingName(tab?.title, tab?.url) }, problem: '', people: [] });
   badge('REC');
-  toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API, me: me || '' });
+  toOffscreen({ type: 'start', streamId, token, workspaceId: workspace, api: API, me: me || '', language: language || 'spoken' });
   learnName(token);
   notePeople(tabId);
   chrome.scripting.executeScript({ target: { tabId }, func: watchSpeakers }).catch(() => {});

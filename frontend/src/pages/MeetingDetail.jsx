@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { useFeedback } from "../components/common/Feedback";
-import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeetingSeries, draftFollowUp } from "../api/meetingApi";
+import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeetingSeries, draftFollowUp, describeMeeting } from "../api/meetingApi";
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
@@ -38,6 +38,21 @@ const MeetingDetail = () => {
     const [copied, setCopied] = useState(false);
     // Set when the tasks were saved a moment ago: the natural next step is telling everyone
     const [offerRecap, setOfferRecap] = useState(() => Boolean(location.state?.offerRecap));
+
+    const [describing, setDescribing] = useState(false);
+    const [reportLanguage, setReportLanguage] = useState("english");
+
+    const handleDescribe = async () => {
+        setDescribing(true);
+        try {
+            const res = await describeMeeting(currentWorkspace.id, meetingId, reportLanguage);
+            setMeeting((current) => (current ? { ...current, report: res.data.data } : current));
+        } catch (err) {
+            toast("error", err.response?.data?.message || (err.code === "ECONNABORTED" ? "Writing the report took too long. Please try again." : "Could not write the report. Please try again."));
+        } finally {
+            setDescribing(false);
+        }
+    };
 
     const handleFollowUp = async () => {
         setDrafting(true);
@@ -133,7 +148,7 @@ const MeetingDetail = () => {
     const handleDeleteNotes = async () => {
         const ok = await confirm({
             title: "Delete these notes?",
-            message: "The notes text will be removed for good. The meeting, its summary and its tasks stay.",
+            message: "The notes text will be removed for good. The meeting, its summary, its report and its tasks stay.",
             confirmLabel: "Delete notes",
             danger: true,
         });
@@ -344,6 +359,71 @@ const MeetingDetail = () => {
                                     </li>
                                 ))}
                             </ul>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {(meeting.report || meeting.notes) && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Report" style={card}>
+                    <div className="flex flex-wrap items-center gap-2 justify-between">
+                        <div className="min-w-0">
+                            <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>Full report</p>
+                            {!meeting.report && (
+                                <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>What was discussed, who said what and what is still open, written from the notes.</p>
+                            )}
+                        </div>
+                        {meeting.notes && (
+                            <div className="flex items-center gap-2 shrink-0">
+                                <label htmlFor="reportLanguage" className="sr-only">Language of the report</label>
+                                <select id="reportLanguage" value={reportLanguage} onChange={(e) => setReportLanguage(e.target.value)} disabled={describing} className="px-2 py-2 rounded-lg text-sm" style={{ border: "1px solid var(--border-primary)", background: "var(--bg-primary)", color: "var(--text-secondary)" }}>
+                                    <option value="english">In English</option>
+                                    <option value="hindi">In Hindi</option>
+                                    <option value="same">In the notes' language</option>
+                                </select>
+                                <button type="button" onClick={handleDescribe} disabled={describing} className="px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50" style={meeting.report ? { border: "1px solid var(--border-primary)", color: "var(--text-secondary)" } : { background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                                    {describing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                                    {describing ? "Writing…" : meeting.report ? "Write again" : "Write the full report"}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    {meeting.report && (
+                        <div className="mt-4 space-y-4 text-sm leading-relaxed" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>
+                            <p>{meeting.report.overview}</p>
+                            {meeting.report.topics.length > 0 && (
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>What was discussed</p>
+                                    <div className="space-y-3">
+                                        {meeting.report.topics.map((topic, index) => (
+                                            <div key={index}>
+                                                <p className="font-semibold" style={{ color: "var(--text-primary)" }}>{topic.title}</p>
+                                                <ul className="list-disc pl-5 space-y-0.5">{topic.points.map((point, i) => <li key={i}>{point}</li>)}</ul>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {meeting.report.people.length > 0 && (
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Who said what</p>
+                                    <div className="space-y-3">
+                                        {meeting.report.people.map((person, index) => (
+                                            <div key={index}>
+                                                <p className="font-semibold" style={{ color: "var(--text-primary)" }}>{person.name}</p>
+                                                <ul className="list-disc pl-5 space-y-0.5">{person.points.map((point, i) => <li key={i}>{point}</li>)}</ul>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {meeting.report.questions.length > 0 && (
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Still open</p>
+                                    <ul className="list-disc pl-5 space-y-0.5">{meeting.report.questions.map((question, i) => <li key={i}>{question}</li>)}</ul>
+                                </div>
+                            )}
+                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Written by AI from the notes. Check anything important against the notes.</p>
                         </div>
                     )}
                 </div>

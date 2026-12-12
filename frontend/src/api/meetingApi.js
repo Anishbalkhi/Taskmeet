@@ -13,6 +13,10 @@ export const createMeeting = (workspaceId, title, notes, series = "", extra = {}
 export const draftFollowUp = (workspaceId, meetingId) =>
     axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/follow-up`, {}, { timeout: 60000 });
 
+// A fuller description of one meeting: what was discussed, who said what, what is still open
+export const describeMeeting = (workspaceId, meetingId, language) =>
+    axiosClient.post(`/workspaces/${workspaceId}/meetings/${meetingId}/report`, { language }, { timeout: 120000 });
+
 export const getSeriesAdvice = (workspaceId, series) =>
     axiosClient.post(`/workspaces/${workspaceId}/meeting-series/advice`, { series }, { timeout: 60000 });
 

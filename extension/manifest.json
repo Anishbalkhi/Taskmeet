@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MeetTask Live",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Click the icon in a meeting tab and MeetTask writes the meeting down, then turns it into tasks.",
   "minimum_chrome_version": "116",
   "permissions": [

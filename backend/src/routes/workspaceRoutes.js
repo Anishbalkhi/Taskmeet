@@ -11,7 +11,7 @@ import {
 } from '../controllers/workspaceController.js';
 import { createTask, getWorkspaceTasks } from '../controllers/taskController.js';
 import { extractMeetingTasks, transcribeRecording, createMeeting, getMeetings, getMeeting, deleteMeeting, deleteMeetingNotes, getMeetingSeries, updateMeetingSeries } from '../controllers/meetingController.js';
-import { draftFollowUp, seriesAdvice, askWorkspace } from '../controllers/aiController.js';
+import { draftFollowUp, describeMeeting, seriesAdvice, askWorkspace } from '../controllers/aiController.js';
 import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
@@ -79,6 +79,7 @@ const aiLimit = rateLimit({
 router.post('/:id/ask', aiLimit, askWorkspace);
 router.post('/:id/meeting-series/advice', aiLimit, seriesAdvice);
 router.post('/:id/meetings/:meetingId/follow-up', aiLimit, draftFollowUp);
+router.post('/:id/meetings/:meetingId/report', aiLimit, describeMeeting);
 
 router.post('/:id/meetings', createMeeting);
 router.get('/:id/meetings', getMeetings);

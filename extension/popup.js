@@ -99,6 +99,10 @@ const render = async () => {
   showTime();
 };
 
+// The language the notes are written in, remembered between meetings
+chrome.storage.local.get('language').then(({ language }) => { if (language) $('language').value = language; });
+$('language').addEventListener('change', () => chrome.storage.local.set({ language: $('language').value }));
+
 const loadWorkspaces = async () => {
   const { token, workspaceId, saveTo } = await chrome.storage.local.get(['token', 'workspaceId', 'saveTo']);
   const select = $('saveTo');

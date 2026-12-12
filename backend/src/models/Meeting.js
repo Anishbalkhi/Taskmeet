@@ -12,6 +12,15 @@ const meetingSchema = new mongoose.Schema({
   // Written when the notes were read: what the meeting covered and what was decided
   summary: { type: String, trim: true, maxlength: 1000, default: '' },
   decisions: { type: [String], default: [] },
+  // A fuller description, written when someone asks for it: what was discussed, who said what, what is still open
+  report: {
+    overview: { type: String, default: '' },
+    topics: { type: [{ _id: false, title: String, points: [String] }], default: [] },
+    people: { type: [{ _id: false, name: String, points: [String] }], default: [] },
+    questions: { type: [String], default: [] },
+    language: { type: String, default: '' },
+    written_at: { type: Date, default: null },
+  },
   // Name of the repeating meeting this one belongs to (for example "Weekly sync"). Empty for a one-off.
   series: { type: String, trim: true, maxlength: 120, default: '' },
   workspace: { type: mongoose.Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },

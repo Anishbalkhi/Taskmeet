@@ -54,7 +54,7 @@ const spotTasks = async () => {
 
 const pause2s = () => new Promise((resolve) => setTimeout(resolve, 2500));
 
-const sendPart = (blob, loud, channel, who = []) => {
+const sendPart = (blob, loud, channel, who = [], timeline = '') => {
   const s = session;
   if (!s || blob.size < 2000 || !loud) {
     if (s) channel.quiet += 1;
@@ -64,7 +64,12 @@ const sendPart = (blob, loud, channel, who = []) => {
     const kind = (blob.type || '').split(';')[0];
     const post = () => fetch(`${s.api}/workspaces/${s.workspaceId}/meeting-notes/live-part`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': ['audio/webm', 'audio/mp4', 'audio/ogg'].includes(kind) ? kind : 'audio/webm' },
+      headers: {
+        Authorization: `Bearer ${s.token}`,
+        'Content-Type': ['audio/webm', 'audio/mp4', 'audio/ogg'].includes(kind) ? kind : 'audio/webm',
+        'X-Notes-Language': s.language,
+        ...(timeline ? { 'X-Speakers': timeline } : {}),
+      },
       body: blob,
     });
     // A busy server or a network hiccup gets one more try before the part is given up
@@ -88,10 +93,13 @@ const sendPart = (blob, loud, channel, who = []) => {
         channel.lost += 1;
         return undefined;
       }
-      const text = ((await res.json())?.data?.transcript || '').trim();
+      const data = (await res.json())?.data || {};
+      const text = (data.transcript || '').trim();
+      // With the second-by-second record of who spoke, the writer has already put the names on
       // Each part says who it came from, so tasks can be given to the right person
       if (text) {
-        s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${withNames(text, who, channel.label)}`;
+        const named = data.named === true && timeline && /^[^\n:]{2,60}:/m.test(text);
+        s.transcript = `${s.transcript ? `${s.transcript}\n` : ''}${named ? text : withNames(text, who, channel.label)}`;
         saveProgress(s);
         channel.written += 1;
         if (who.length) channel.named += 1;
@@ -116,6 +124,7 @@ const oneSpeaker = (text) => (/\bSpeaker\s+(?!1\b)\d+\s*:/i.test(text) ? text : 
 // The meeting page reports, once a second, whose tile shows them speaking. Each part of the call
 // remembers who spoke during it, in the order they first spoke.
 const MIN_SPOKE_SECONDS = 2;   // shorter than this is a cough or a blip
+const MAX_SPEAKERS = 10;
 
 const sameAs = (a, b) => {
   const x = a.toLowerCase();
@@ -127,15 +136,39 @@ const noteSpeakers = (s, names) => {
   const call = s.channels[0];
   const heard = [...new Set((Array.isArray(names) ? names : []).map(cleanName).filter(Boolean))]
     .filter((name) => !sameAs(name, s.me))   // your own words come from your microphone
-    .slice(0, 6);
+    .slice(0, MAX_SPEAKERS);
   s.speakingNow = heard;
   s.speakingAt = Date.now();
   if (s.paused) return;
+  if (heard.length) call.marks.push({ at: Date.now(), names: heard });
   heard.forEach((name) => {
     const seconds = (call.spoke.get(name) || 0) + 1;
     call.spoke.set(name, seconds);
     if (seconds === MIN_SPOKE_SECONDS) call.order.push(name);
   });
+};
+
+// Who spoke when in the part that began at `began`, as "0-12=Asha Verma;12-30=Asha Verma|Rohan Mehta".
+// Each report from the page covers the second before it.
+const takeTimeline = (ch, began) => {
+  const marks = ch.marks.filter((m) => m.at >= began);
+  ch.marks = [];
+  const pieces = [];
+  marks.forEach((m) => {
+    const to = Math.max(1, Math.round((m.at - began) / 1000));
+    const names = m.names.filter((n) => !/[;|=]/.test(n)).sort().join('|');
+    const last = pieces[pieces.length - 1];
+    if (!names) return;
+    if (last && last.names === names && to - last.to <= 2) last.to = to;
+    else pieces.push({ from: Math.max(0, to - 1), to, names });
+  });
+  let out = '';
+  for (const p of pieces) {
+    const next = encodeURIComponent(`${out ? ';' : ''}${p.from}-${p.to}=${p.names}`);
+    if (out.length + next.length > 6000) break;
+    out += next;
+  }
+  return out;
 };
 
 const takeSpeakers = (ch) => {
@@ -163,7 +196,7 @@ const peakOf = (meter, samples) => {
   return peak;
 };
 
-const start = async ({ streamId, token, workspaceId, api, me }) => {
+const start = async ({ streamId, token, workspaceId, api, me, language }) => {
   if (session) return;
   const tab = await navigator.mediaDevices.getUserMedia({
     audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } },
@@ -188,7 +221,7 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
     const input = context.createMediaStreamSource(stream);
     input.connect(out);
     input.connect(meter);
-    return { label, out, meter, peak: 0, measured: false, recorder: null, written: 0, quiet: 0, lost: 0, named: 0, spoke: new Map(), order: [] };
+    return { label, out, meter, peak: 0, measured: false, recorder: null, written: 0, quiet: 0, lost: 0, named: 0, spoke: new Map(), order: [], marks: [] };
   };
   const call = channel(tab, 'Others in the call');
   const myName = knownName || cleanName(me) || 'Me';
@@ -198,7 +231,7 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
   const now = Date.now();
   const s = {
     token, workspaceId, api, context, streams: [tab, mic].filter(Boolean), micMissing: !mic,
-    transcript: '', queue: Promise.resolve(), channels, own, me: myName,
+    transcript: '', queue: Promise.resolve(), channels, own, me: myName, language: ['english', 'hindi'].includes(language) ? language : 'spoken',
     activeMs: 0, lastSound: now, lastCallSound: now, paused: false, ending: false, signIn: false,
   };
   session = s;
@@ -209,12 +242,13 @@ const start = async ({ streamId, token, workspaceId, api, me }) => {
   const record = (ch) => {
     const recorder = new MediaRecorder(ch.out.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
     const pieces = [];
+    const began = Date.now();
     recorder.ondataavailable = (event) => { if (event.data.size) pieces.push(event.data); };
     recorder.onstop = () => {
       const loud = !ch.measured || ch.peak > QUIET_LEVEL;
       ch.peak = 0;
       ch.measured = false;
-      sendPart(new Blob(pieces, { type: recorder.mimeType || type || 'audio/webm' }), loud, ch, ch === call ? takeSpeakers(ch) : []);
+      sendPart(new Blob(pieces, { type: recorder.mimeType || type || 'audio/webm' }), loud, ch, ch === call ? takeSpeakers(ch) : [], ch === call ? takeTimeline(ch, began) : '');
     };
     recorder.start();
     return recorder;
