@@ -10,6 +10,7 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // Pass { silent: true } for background refreshes so the list isn't replaced by a spinner
   const fetchNotifications = useCallback(async (options) => {
@@ -24,8 +25,10 @@ export const NotificationProvider = ({ children }) => {
       const res = await getNotifications();
       setNotifications(res.data.data || []);
       setUnreadCount(res.data.unreadCount || 0);
+      setFailed(false);
     } catch {
-      // don't crash the app if notifications fail
+      // don't crash the app if notifications fail, but let the page say the list may be out of date
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -51,7 +54,7 @@ export const NotificationProvider = ({ children }) => {
 
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, loading, fetchNotifications, markAllRead, setNotifications, setUnreadCount }}
+      value={{ notifications, unreadCount, loading, failed, fetchNotifications, markAllRead, setNotifications, setUnreadCount }}
     >
       {children}
     </NotificationContext.Provider>

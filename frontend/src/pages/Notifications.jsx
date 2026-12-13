@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, CheckCheck, Clock, Users, ClipboardList, Check, X, Inbox } from "lucide-react";
 import { useNotifications } from "../context/NotificationContext";
@@ -14,7 +15,7 @@ const timeAgo = (date) => {
     return `${Math.floor(seconds / 86400)}d ago`;
 };
 
-const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
+const NotificationItem = ({ notif, onRead, onAccept, onDecline, onOpen, canOpenWorkspace }) => {
     const [actioning, setActioning] = useState(false);
 
     const handleAccept = async () => {
@@ -79,15 +80,28 @@ const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
                     {notif.message}
                 </p>
 
-                {/* Task chip */}
+                {/* Task chip: opens My tasks, in the task's own workspace */}
                 {isTaskNotif && notif.task && (
-                    <div
-                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium"
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onOpen(notif, "/dashboard/home"); }}
+                        aria-label={`Open "${notif.task.title}" in My tasks`}
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-left hover:underline"
                         style={{ background: "rgba(99,102,241,0.1)", color: "#818cf8" }}
                     >
-                        <ClipboardList className="w-3 h-3" />
+                        <ClipboardList className="w-3 h-3 shrink-0" />
                         {notif.task.title}
-                    </div>
+                    </button>
+                )}
+                {isTaskNotif && !notif.task && (
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onOpen(notif, "/dashboard/home"); }}
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium hover:underline"
+                        style={{ background: "rgba(99,102,241,0.1)", color: "#818cf8" }}
+                    >
+                        <ClipboardList className="w-3 h-3" /> Open My tasks
+                    </button>
                 )}
 
                 {/* Workspace invite actions */}
@@ -136,6 +150,16 @@ const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
                         {isAccepted ? "Invitation accepted" : "Invitation declined"}
                     </div>
                 )}
+                {isInvite && isAccepted && !actioning && canOpenWorkspace && (
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onOpen(notif, "/dashboard/team"); }}
+                        className="mt-2 ml-2 px-3 py-1 rounded-lg text-xs font-semibold border hover:opacity-80"
+                        style={{ borderColor: "var(--border-primary)", color: "var(--text-secondary)" }}
+                    >
+                        Open {notif.workspace?.name || "the workspace"}
+                    </button>
+                )}
 
                 <div className="mt-2 flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}>
                     <Clock className="w-3 h-3" />
@@ -153,9 +177,17 @@ const NotificationItem = ({ notif, onRead, onAccept, onDecline }) => {
 };
 
 const Notifications = () => {
-    const { notifications, loading, unreadCount, fetchNotifications, markAllRead, setNotifications, setUnreadCount } = useNotifications();
+    const { notifications, loading, failed, unreadCount, fetchNotifications, markAllRead, setNotifications, setUnreadCount } = useNotifications();
+    const navigate = useNavigate();
     const { toast } = useFeedback();
-    const { fetchWorkspaces } = useWorkspace();
+    const { fetchWorkspaces, workspaces, currentWorkspace, setCurrentWorkspace } = useWorkspace();
+    // A notification can be about another workspace than the one on screen: switch to it on the way
+    const handleOpen = (notif, to) => {
+        const target = (workspaces || []).find((w) => w.id === notif.workspace?.id);
+        if (target && target.id !== currentWorkspace?.id) setCurrentWorkspace(target);
+        if (!notif.read) handleRead(notif.id);
+        navigate(to);
+    };
     const [filter, setFilter] = useState("all");
 
     const filtered = notifications.filter((n) => {
@@ -301,7 +333,7 @@ const Notifications = () => {
                             <Inbox className="w-8 h-8" style={{ color: "var(--text-muted)" }} />
                         </div>
                         <p className="font-medium mb-1" style={{ color: "var(--text-primary)" }}>
-                            {filter === "unread" ? "No unread notifications" : "Nothing here yet"}
+                            {failed ? "Notifications could not be loaded" : filter === "unread" ? "No unread notifications" : "Nothing here yet"}
                         </p>
                         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                             Task assignments and workspace invitations will appear here.
@@ -317,6 +349,8 @@ const Notifications = () => {
                                     onRead={handleRead}
                                     onAccept={handleAccept}
                                     onDecline={handleDecline}
+                                    onOpen={handleOpen}
+                                    canOpenWorkspace={(workspaces || []).some((w) => w.id === notif.workspace?.id)}
                                 />
                             ))}
                         </div>

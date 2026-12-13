@@ -77,14 +77,15 @@ const WorkspaceSettings = () => {
 
     // Only the newest request may fill the list: a slow answer for the workspace just left must not
     const membersRequest = useRef(0);
+    const [membersFailed, setMembersFailed] = useState(false);
     const fetchMembers = async () => {
         const request = ++membersRequest.current;
         try {
             setLoadingMembers(true);
             const res = await getWorkspaceMembers(currentWorkspace.id);
-            if (request === membersRequest.current) setMembers(res.data.data || []);
+            if (request === membersRequest.current) { setMembers(res.data.data || []); setMembersFailed(false); }
         } catch {
-            if (request === membersRequest.current) showToast("error", "Failed to load members");
+            if (request === membersRequest.current) { setMembersFailed(true); showToast("error", "Failed to load members"); }
         } finally {
             if (request === membersRequest.current) setLoadingMembers(false);
         }
@@ -279,6 +280,11 @@ const WorkspaceSettings = () => {
                                 {loadingMembers ? (
                                     <div className="flex items-center justify-center py-16">
                                         <Loader2 className="w-6 h-6 text-gray-400 animate-spin" />
+                                    </div>
+                                ) : membersFailed ? (
+                                    <div className="text-center py-16 px-6" role="alert">
+                                        <p className="text-gray-500 font-medium">The member list could not be loaded</p>
+                                        <button type="button" onClick={fetchMembers} className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 text-gray-600">Try again</button>
                                     </div>
                                 ) : members.length === 0 ? (
                                     <div className="text-center py-16 px-6">

@@ -37,14 +37,17 @@ export const TaskActionsProvider = ({ children }) => {
     const canChangeStatus = useCallback((task) => can("editAnyTask") || isCreator(task) || isAssignee(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
     const canDelete = useCallback((task) => can("deleteAnyTask") || isCreator(task), [can, myId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const openCreate = useCallback(() => {
+    // `forMeeting` ({ meetingId, meetingTitle }) adds the task to that meeting. This is also used straight
+    // as a click handler, so anything else is ignored.
+    const openCreate = useCallback((forMeeting) => {
         if (!currentWorkspace) {
             toast("Create or join a workspace before adding tasks.", "info");
             navigate("/dashboard/create-workspace");
             return;
         }
         setModalError("");
-        setModal({ open: true, task: null });
+        const meeting = forMeeting && typeof forMeeting.meetingId === "string" ? { id: forMeeting.meetingId, title: String(forMeeting.meetingTitle || "") } : null;
+        setModal({ open: true, task: null, meeting });
     }, [currentWorkspace, navigate, toast]);
 
     // `preset` can carry a meeting name and repeating-meeting name, for a meeting picked from the calendar.
@@ -55,7 +58,7 @@ export const TaskActionsProvider = ({ children }) => {
             navigate("/dashboard/create-workspace");
             return;
         }
-        setNotesPreset(preset && typeof preset.title === "string" ? { title: preset.title, upload: preset.upload === true, series: preset.series || "", notes: typeof preset.notes === "string" ? preset.notes : "" } : null);
+        setNotesPreset(preset && typeof preset.title === "string" ? { title: preset.title, upload: preset.upload === true, series: preset.series || "", notes: typeof preset.notes === "string" ? preset.notes : "", meetingId: typeof preset.meetingId === "string" ? preset.meetingId : "" } : null);
         setNotesOpen(true);
     }, [currentWorkspace, navigate, toast]);
 
@@ -63,12 +66,12 @@ export const TaskActionsProvider = ({ children }) => {
 
     const handleNotesCreated = useCallback((count, allCreated, meetingId) => {
         refreshTasks();
-        toast(`${count} task${count === 1 ? "" : "s"} created from your notes`);
+        toast(count ? `${count} task${count === 1 ? "" : "s"} created from your notes` : "Meeting saved");
         if (allCreated) {
             setNotesOpen(false);
             // Land on the meeting's own page, where its tasks and follow-through are tracked
             // It arrives offering the recap, so everyone hears what they now own
-            if (meetingId) navigate(`/dashboard/meetings/${meetingId}`, { state: { offerRecap: true } });
+            if (meetingId) navigate(`/dashboard/meetings/${meetingId}`, { state: { offerRecap: count > 0 } });
         }
     }, [refreshTasks, toast, navigate]);
 
@@ -87,7 +90,7 @@ export const TaskActionsProvider = ({ children }) => {
                 await updateTask(modal.task.id, data);
                 toast("Task updated");
             } else {
-                await createTask(currentWorkspace.id, data);
+                await createTask(currentWorkspace.id, modal.meeting ? { ...data, meeting: modal.meeting.id } : data);
                 toast("Task created");
             }
             await refreshTasks();
@@ -143,6 +146,7 @@ export const TaskActionsProvider = ({ children }) => {
             <TaskModal
                 isOpen={modal.open}
                 task={modal.task}
+                meetingTitle={modal.meeting?.title || ""}
                 onClose={closeModal}
                 onSubmit={handleSubmit}
                 loading={saving}

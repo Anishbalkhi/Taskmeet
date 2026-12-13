@@ -68,7 +68,15 @@ const showRecent = (history) => {
     remove.className = 'quiet';
     remove.textContent = 'Remove';
     remove.setAttribute('aria-label', `Remove ${h.title || 'meeting'} from this list`);
-    remove.addEventListener('click', () => send('ui-forget', { id: h.id }));
+    // This list holds the only copy until the meeting is saved in MeetTask, so removing takes a second press
+    let sure = false;
+    remove.addEventListener('click', () => {
+      if (sure) { send('ui-forget', { id: h.id }); return; }
+      sure = true;
+      remove.textContent = 'Really remove?';
+      remove.classList.add('late');
+      setTimeout(() => { sure = false; remove.textContent = 'Remove'; remove.classList.remove('late'); }, 4000);
+    });
     const sum = document.createElement('button');
     sum.type = 'button';
     sum.className = 'quiet';
@@ -517,7 +525,7 @@ const showSummary = async (h, box, button) => {
   bullets('Decisions', found.decisions);
   bullets('Tasks found', found.tasks.map((t) => (t.due ? `${t.title} (due ${shortDay(t.due)})` : t.title)));
   if (!found.summary && !found.decisions.length && !found.tasks.length) line('Nothing to summarise was found in this meeting.');
-  else line('Nothing is saved yet. Press Open to review and save the tasks.');
+  else line('This is only a preview. Press Open to review the tasks and save them in MeetTask.');
 };
 
 chrome.storage.onChanged.addListener(render);

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Trash2, Repeat, Sparkles, Copy, Check, Loader2, X } from "lucide-react";
+import { ArrowLeft, Trash2, Repeat, Sparkles, Copy, Check, Loader2, X, Plus } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useAuth } from "../context/AuthContext";
 import { useTaskActions } from "../context/TaskActionsContext";
@@ -10,6 +10,8 @@ import { getMeeting, getMeetings, deleteMeeting, deleteMeetingNotes, updateMeeti
 import { StatusMenu, TaskMenu, TaskTitle, PersonChip, DueTag } from "../components/tasks/TaskBoard";
 import { followThrough, FollowThroughRing, formatMeetingDate } from "../components/tasks/FollowThrough";
 import { getStatus } from "../components/tasks/taskMeta";
+import AddMeeting from "../components/tasks/AddMeeting";
+import LiveMeeting from "../components/tasks/LiveMeeting";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
 
@@ -22,18 +24,36 @@ const MeetingDetail = () => {
     // An emailed link says which workspace the meeting is in, for people who last used another one
     const [searchParams] = useSearchParams();
     const linkedWorkspace = workspaces.find((w) => w.id === searchParams.get("ws")) || null;
-    const mustSwitch = !!linkedWorkspace && linkedWorkspace.id !== currentWorkspace?.id;
+    // The link's workspace is opened once. After that the switcher is the person's own choice again.
+    const linkDone = useRef(false);
+    if (linkedWorkspace && linkedWorkspace.id === currentWorkspace?.id) linkDone.current = true;
+    const mustSwitch = !!linkedWorkspace && linkedWorkspace.id !== currentWorkspace?.id && !linkDone.current;
     useEffect(() => {
         if (!workspaceLoading && mustSwitch) setCurrentWorkspace(linkedWorkspace);
     }, [workspaceLoading, mustSwitch]); // eslint-disable-line react-hooks/exhaustive-deps
     const { user } = useAuth();
-    const { canChangeStatus } = useTaskActions();
+    const { canChangeStatus, openFromNotes, openCreate } = useTaskActions();
+    // Another meeting can be added from here, the same three ways as on the Meetings list
+    const [liveOpen, setLiveOpen] = useState(false);
+    const addMeeting = (way) => {
+        if (way === "live") setLiveOpen(true);
+        else if (way === "upload") openFromNotes({ title: "", series: "", upload: true });
+        else openFromNotes();
+    };
     const canManage = usePermission("deleteAnyTask");
     const { toast, confirm } = useFeedback();
 
     const [meeting, setMeeting] = useState(null);
+    const [again, setAgain] = useState(0);
+    // Switching workspace while a meeting is open: this meeting is not in the new one, so go to its Meetings list
+    const homeWorkspace = useRef(null);
+    useEffect(() => { if (meeting && !homeWorkspace.current) homeWorkspace.current = currentWorkspace?.id || null; }, [meeting]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (homeWorkspace.current && currentWorkspace && currentWorkspace.id !== homeWorkspace.current) navigate("/dashboard/meetings", { replace: true });
+    }, [currentWorkspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
     const [tab, setTab] = useState("tasks");
     const [loading, setLoading] = useState(true);
+    const [missing, setMissing] = useState(false);
     const [error, setError] = useState("");
     const [deleting, setDeleting] = useState(false);
     const [deletingNotes, setDeletingNotes] = useState(false);
@@ -97,13 +117,14 @@ const MeetingDetail = () => {
             .catch((err) => {
                 if (cancelled) return;
                 setMeeting(null);
+                setMissing(err.response?.status === 404);
                 setError(err.response?.status === 404
                     ? "This meeting is not in the current workspace. It may have been deleted, or it belongs to another workspace."
                     : err.response?.data?.message || "Could not load this meeting.");
             })
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-    }, [currentWorkspace?.id, meetingId, workspaceLoading, mustSwitch]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [currentWorkspace?.id, meetingId, workspaceLoading, mustSwitch, again]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The other meetings, to know how many later ones this meeting's open items have survived
     useEffect(() => {
@@ -236,14 +257,23 @@ const MeetingDetail = () => {
         return (
             <div className="max-w-5xl mx-auto p-4 sm:p-6">
                 {back}
-                <div role="alert" className="rounded-xl p-6 text-sm" style={{ ...card, color: "var(--text-secondary)" }}>{error || "Meeting not found."}</div>
+                <div role="alert" className="rounded-xl p-6 text-sm flex flex-wrap items-center justify-between gap-3" style={{ ...card, color: "var(--text-secondary)" }}>
+                    <span>{error || "Meeting not found."}</span>
+                    {/* A meeting that is not there will not appear by asking again; a failed load might */}
+                    {!missing && currentWorkspace && (
+                        <button type="button" onClick={() => setAgain((n) => n + 1)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>Try again</button>
+                    )}
+                </div>
             </div>
         );
     }
 
     return (
         <div className="max-w-5xl mx-auto p-4 sm:p-6">
-            {back}
+            <div className="flex items-start justify-between gap-3">
+                {back}
+                <AddMeeting onPick={addMeeting} />
+            </div>
 
             <div className="flex items-start justify-between gap-3 mb-5">
                 <div className="min-w-0">
@@ -354,10 +384,22 @@ const MeetingDetail = () => {
                 )}
             </div>
 
-            <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>Tasks from this meeting</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h2 className="text-sm font-semibold" style={{ color: "var(--text-secondary)" }}>Tasks from this meeting</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                    {meeting.notes && (
+                        <button type="button" onClick={() => openFromNotes({ title: meeting.title, series: meeting.series || "", notes: meeting.notes, meetingId: meeting.id })} className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                            <Sparkles className="w-3.5 h-3.5" /> Find tasks in the notes again
+                        </button>
+                    )}
+                    <button type="button" onClick={() => openCreate({ meetingId: meeting.id, meetingTitle: meeting.title })} className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                        <Plus className="w-3.5 h-3.5" /> Add a task
+                    </button>
+                </div>
+            </div>
             {ordered.length === 0 ? (
                 <div className="rounded-xl p-6 text-sm mb-4" style={{ ...card, color: "var(--text-tertiary)" }}>
-                    The tasks from this meeting were deleted or moved off it.
+                    This meeting has no tasks. Add one yourself{meeting.notes ? ", or look in the notes again" : ""}.
                 </div>
             ) : (
                 <ul className="rounded-xl mb-4" style={card}>
@@ -557,8 +599,20 @@ const MeetingDetail = () => {
             </div>
             )}
 
+            <LiveMeeting
+                isOpen={liveOpen}
+                onClose={() => setLiveOpen(false)}
+                onDone={({ title, notes }) => { setLiveOpen(false); openFromNotes({ title, series: "", notes }); }}
+            />
         </div>
     );
 };
 
-export default MeetingDetail;
+// A meeting added from this page opens on the same route with another id. Starting afresh for each meeting
+// keeps the first tab, the drafted message and the "tell everyone" prompt from carrying over.
+const MeetingDetailPage = () => {
+    const { meetingId } = useParams();
+    return <MeetingDetail key={meetingId} />;
+};
+
+export default MeetingDetailPage;

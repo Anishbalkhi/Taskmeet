@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Sparkles, ChevronRight, ChevronDown, Loader2, Radio, Mic, Plus } from "lucide-react";
+import { FileText, Sparkles, ChevronRight, Loader2 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
 import { getMeetings, getMeetingSeries, getSeriesAdvice, askWorkspace } from "../api/meetingApi";
 import CalendarPanel from "../components/tasks/CalendarPanel";
 import LiveMeeting from "../components/tasks/LiveMeeting";
+import AddMeeting from "../components/tasks/AddMeeting";
 import { followThrough, FollowThroughBar, FollowThroughRing, VerdictStamp, formatMeetingDate } from "../components/tasks/FollowThrough";
 
 const card = { background: "var(--card-bg)", border: "1px solid var(--card-border)" };
@@ -148,48 +149,6 @@ const AskBox = ({ workspaceId }) => {
 };
 
 // The three ways a meeting gets into MeetTask, behind one button
-const WAYS = [
-    { key: "notes", icon: FileText, title: "Paste notes", detail: "Type or paste what was said" },
-    { key: "upload", icon: Mic, title: "Upload a recording", detail: "An audio or video file of the meeting" },
-    { key: "live", icon: Radio, title: "Listen live", detail: "MeetTask writes it down while you talk" },
-];
-
-const AddMeeting = ({ onPick, align = "right" }) => {
-    const [open, setOpen] = useState(false);
-    const box = useRef(null);
-    const button = useRef(null);
-
-    useEffect(() => {
-        if (!open) return undefined;
-        const outside = (event) => { if (!box.current?.contains(event.target)) setOpen(false); };
-        const escape = (event) => { if (event.key === "Escape") { setOpen(false); button.current?.focus(); } };
-        document.addEventListener("mousedown", outside);
-        document.addEventListener("keydown", escape);
-        return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
-    }, [open]);
-
-    return (
-        <div ref={box} className="relative inline-block text-left">
-            <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
-                <Plus className="w-4 h-4" /> Add a meeting <ChevronDown className="w-4 h-4" />
-            </button>
-            {open && (
-                <div role="menu" aria-label="How to add a meeting" className={`absolute z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl p-1.5 shadow-lg ${align === "right" ? "right-0" : "left-1/2 -translate-x-1/2"}`} style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
-                    {WAYS.map((way, index) => (
-                        <button key={way.key} type="button" role="menuitem" autoFocus={index === 0} onClick={() => { setOpen(false); onPick(way.key); }} className="w-full text-left px-3 py-2.5 rounded-lg flex items-start gap-3 hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)] focus:outline-none">
-                            <way.icon className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--text-secondary)" }} />
-                            <span className="min-w-0">
-                                <span className="block text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{way.title}</span>
-                                <span className="block text-xs" style={{ color: "var(--text-tertiary)" }}>{way.detail}</span>
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
-};
-
 /** Every meeting whose notes became tasks, with how many of those tasks are done. */
 const Meetings = () => {
     const { currentWorkspace, tasks, loading: workspaceLoading } = useWorkspace();
@@ -236,16 +195,20 @@ const Meetings = () => {
     // A new meeting shows up as a new id among the tasks, which is the cue to reload the list
     const meetingIds = [...tasksByMeeting.keys()].sort().join(",");
 
+    const shownFor = useRef(null);
+    const [again, setAgain] = useState(0);
     useEffect(() => {
         if (!currentWorkspace) { setMeetings([]); setLoading(false); return; }
         let cancelled = false;
         setError("");
+        // Another workspace: its meetings are not the ones on screen, so clear them instead of showing the old list
+        if (shownFor.current !== currentWorkspace.id) { shownFor.current = currentWorkspace.id; setMeetings([]); setLoading(true); }
         getMeetings(currentWorkspace.id)
             .then((res) => !cancelled && setMeetings(res.data.data || []))
             .catch((err) => !cancelled && setError(err.response?.data?.message || "Could not load meetings."))
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-    }, [currentWorkspace?.id, meetingIds]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [currentWorkspace?.id, meetingIds, again]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Verdicts depend on which tasks are done, so reload them when that changes
     // ...and when a meeting's tasks are added or deleted, which changes the totals too
@@ -272,7 +235,12 @@ const Meetings = () => {
             </div>
         );
     } else if (error) {
-        content = <div role="alert" className="rounded-xl p-6 text-sm" style={{ ...card, color: "var(--tone-red)" }}>{error}</div>;
+        content = (
+            <div role="alert" className="rounded-xl p-6 text-sm flex flex-wrap items-center justify-between gap-3" style={{ ...card, color: "var(--tone-red)" }}>
+                <span>{error}</span>
+                <button type="button" onClick={() => { setLoading(true); setAgain((n) => n + 1); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>Try again</button>
+            </div>
+        );
     } else if (!currentWorkspace || meetings.length === 0) {
         content = (
             <div className="rounded-xl p-10 sm:p-14 text-center" style={card}>

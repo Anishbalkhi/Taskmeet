@@ -28,15 +28,25 @@ const CalendarPanel = ({ meetings, onAddNotes }) => {
     const [error, setError] = useState("");
     const [showAll, setShowAll] = useState(false);
 
+    const [again, setAgain] = useState(0);
     useEffect(() => {
         let cancelled = false;
         getCalendar()
             .then((res) => !cancelled && setCalendar(res.data.data))
             .catch(() => !cancelled && setCalendar({ connected: false, events: [], unavailable: true }));
         return () => { cancelled = true; };
-    }, []);
+    }, [again]);
 
-    if (!calendar || calendar.unavailable) return null;
+    if (!calendar) return null;
+    // Said out loud: a panel that just vanishes looks like the calendar was disconnected
+    if (calendar.unavailable) {
+        return (
+            <div role="alert" className="rounded-xl p-4 mb-4 text-sm flex flex-wrap items-center justify-between gap-3" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", color: "var(--text-secondary)" }}>
+                <span>Your calendar could not be loaded just now.</span>
+                <button type="button" onClick={() => { setCalendar(null); setAgain((n) => n + 1); }} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={quietBtn}>Try again</button>
+            </div>
+        );
+    }
 
     const connect = async (e) => {
         e.preventDefault();

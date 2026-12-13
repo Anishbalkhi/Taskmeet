@@ -60,7 +60,7 @@ const Avatar = ({ person, size = 28 }) => (
 );
 
 /** Create a task (no `task` prop) or edit one. `error` is shown inline above the footer. */
-const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, error = "" }) => {
+const TaskModal = ({ isOpen, task = null, meetingTitle = "", onClose, onSubmit, loading = false, error = "" }) => {
     const { currentWorkspace } = useWorkspace();
     const { user } = useAuth();
     const canAssignOthers = usePermission("assignTask");
@@ -197,6 +197,11 @@ const TaskModal = ({ isOpen, task = null, onClose, onSubmit, loading = false, er
 
                         {/* Body */}
                         <form id="task-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                            {!isEdit && meetingTitle && (
+                                <p className="text-xs px-3 py-2 rounded-lg" style={{ background: "var(--bg-tertiary)", color: "var(--text-secondary)", overflowWrap: "anywhere" }}>
+                                    This task will be added to the meeting "{meetingTitle}".
+                                </p>
+                            )}
                             <div>
                                 <label htmlFor="task-title" className="sr-only">Task name</label>
                                 <input

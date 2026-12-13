@@ -9,6 +9,7 @@ import { extractMeetingTasks, createTask, transcribeRecording, recordingType, MA
 import { TRANSLATE_TO } from "../../api/meetingApi";
 import { createMeeting, getMeetings } from "../../api/meetingApi";
 import { PRIORITY_OPTIONS, getStatus } from "./taskMeta";
+import { useFeedback } from "../common/Feedback";
 
 const MAX_NOTES = 60000;
 
@@ -48,13 +49,15 @@ const inputStyle = {
  * Paste meeting notes (or upload a recording to get them), review the tasks found, then create the ones you keep.
  * `preset` names the meeting up front, for one picked from the calendar: { title, series }. A live meeting also hands over its transcript as `notes`.
  * The meeting is saved too, so every task links back to it.
- * onCreated(count, allCreated, meetingId) runs after at least one task was created.
+ * `preset.meetingId` opens it on a meeting that is already saved, to look for more tasks in its notes: they join that meeting.
+ * onCreated(count, allCreated, meetingId) runs after the meeting was saved, with or without tasks (count can be 0).
  */
 const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const { currentWorkspace, tasks: workspaceTasks } = useWorkspace();
     const { user } = useAuth();
     const canAssignOthers = usePermission("assignTask");
     const myId = String(user?.id || "");
+    const { confirm } = useFeedback();
 
     const [step, setStep] = useState("notes"); // notes | review
     const [notes, setNotes] = useState("");
@@ -106,7 +109,9 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
         setBusy(false);
         setMeetingTitle(preset?.title || defaultMeetingTitle());
         setReadOut({ summary: "", decisions: [] });
-        setMeetingId(null);
+        setMeetingId(preset?.meetingId || null);
+        savedNotes.current = preset?.meetingId ? (preset?.notes || "").slice(0, MAX_NOTES) : "";
+        setVoiceNames({});
         setSeries(preset?.series || "");
         setSeriesTouched(!!preset?.series);
         setListening(false);
@@ -147,10 +152,33 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
 
     useEffect(() => {
         if (!isOpen) return;
-        const onKey = (e) => { if (e.key === "Escape" && !busy && !listening) onClose(); };
+        const onKey = (e) => { if (e.key === "Escape" && !busy && !listening) leaveRef.current(); };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [isOpen, busy, listening, onClose]);
+    }, [isOpen, busy, listening]);
+
+    // A transcript from a recording or a live meeting exists nowhere else until the meeting is saved,
+    // and long typed notes are work too: ask before they are thrown away
+    const asking = useRef(false);
+    const leaveRef = useRef(() => {});
+    const unsaved = !!notes.trim() && !meetingId && !rows.some((r) => r.done)
+        && (!!recordingNote || !!preset?.notes || notes.trim().length >= 200);
+    leaveRef.current = async () => {
+        if (asking.current) return;
+        if (unsaved) {
+            asking.current = true;
+            const ok = await confirm({
+                title: "Close without saving?",
+                message: "These notes are not saved anywhere yet. If you close now they are gone.",
+                confirmLabel: "Close and lose them",
+                danger: true,
+            });
+            asking.current = false;
+            if (!ok) return;
+        }
+        onClose();
+    };
+    const leave = () => leaveRef.current();
 
     if (!isOpen) return null;
 
@@ -174,11 +202,22 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
             const found = res.data.data.tasks || [];
             setMethod(res.data.data.method);
             setReadOut({ summary: res.data.data.summary || "", decisions: res.data.data.decisions || [] });
-            if (found.length === 0) {
-                setError("No tasks found in these notes. Try writing each one on its own line, for example \"Priya to send the proposal by Friday\".");
+            // Looking again in a saved meeting's notes: what is already a task there starts unticked
+            const keepsMeeting = !!meetingId && notes === savedNotes.current;
+            // The reader words a task a little differently each time ("Send the proposal", "Send proposal"), so compare without the small words
+            const plain = (title) => String(title || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !["the", "a", "an", "to"].includes(w)).join(" ");
+            const have = new Set(keepsMeeting ? (workspaceTasks || []).filter((t) => t.meeting?.id === meetingId).map((t) => plain(t.title)) : []);
+            const fresh = found.filter((t) => !have.has(plain(t.title)));
+            if (found.length === 0 && keepsMeeting) {
+                setError("No tasks found in these notes.");
                 return;
             }
-            setRows(found.map((t, i) => ({ ...t, key: i, selected: true, assignedTo: t.assignedTo || "", dueDate: t.dueDate || "" })));
+            if (keepsMeeting && fresh.length === 0) {
+                setError("Everything found in these notes is already a task of this meeting.");
+                return;
+            }
+            // No tasks is not a dead end: the meeting itself, with its summary and decisions, can still be saved
+            setRows(found.map((t, i) => { const already = have.has(plain(t.title)); return { ...t, key: i, selected: !already, already, assignedTo: t.assignedTo || "", dueDate: t.dueDate || "" }; }));
             const heading = headingFromNotes(notes, found.map((t) => t.title || ""));
             if (heading) setMeetingTitle((current) => (current.startsWith("Meeting on ") ? heading : current));
             setStep("review");
@@ -246,6 +285,8 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                 savedMeetingId = res.data.data.id;
                 setMeetingId(savedMeetingId);
                 savedNotes.current = notes;
+                // Saved without tasks: that is the whole job
+                if (selected.length === 0) { setBusy(false); onCreated(0, true, savedMeetingId); return; }
             } catch (err) {
                 setBusy(false);
                 setError(err.response?.data?.message || "Could not save the meeting. Please try again.");
@@ -285,7 +326,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const assigneeOptions = canAssignOthers ? members : members.filter((m) => m.id === myId);
 
     return (
-        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm" onClick={() => !busy && !listening && onClose()}>
+        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm" onClick={() => !busy && !listening && leave()}>
             <div
                 role="dialog"
                 aria-modal="true"
@@ -303,7 +344,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                             {step === "notes" ? "Step 1 of 2: paste the notes or upload a recording" : "Step 2 of 2: review before creating"}
                         </p>
                     </div>
-                    <button onClick={onClose} disabled={busy} aria-label="Close" className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-tertiary)" }}>
+                    <button onClick={leave} disabled={busy} aria-label="Close" className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-tertiary)" }}>
                         <X className="w-4 h-4" />
                     </button>
                 </div>
@@ -396,6 +437,16 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                         </>
                     ) : (
                         <>
+                            {!!meetingId && notes === savedNotes.current && rows.length > 0 && (
+                                <p className="text-xs mb-4 px-3 py-2 rounded-lg leading-relaxed" style={{ background: "var(--bg-tertiary)", color: "var(--text-secondary)" }}>
+                                    These will be added to the meeting that is already saved. It may already have some of them under other words, so untick any repeats.
+                                </p>
+                            )}
+                            {rows.length === 0 && (
+                                <p className="text-sm mb-4 px-3 py-2.5 rounded-lg leading-relaxed" role="status" style={{ background: "var(--bg-tertiary)", color: "var(--text-secondary)" }}>
+                                    No tasks were found in these notes. You can still save the meeting, so its notes and summary are kept. To get tasks, go back and write each one on its own line, for example "Priya to send the proposal by Friday".
+                                </p>
+                            )}
                             {method === "basic" && (
                                 <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "var(--bg-tertiary)", color: "var(--text-tertiary)" }}>
                                     Read with the basic line-by-line reader, so check owners and dates carefully.
@@ -497,6 +548,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                                                         {PRIORITY_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label} priority</option>)}
                                                     </select>
                                                 </div>
+                                                {row.already && !row.done && <p className="text-xs mt-1.5" style={{ color: "var(--text-muted)" }}>Already a task of this meeting</p>}
                                                 {row.done && <p className="text-xs mt-1.5" style={{ color: "var(--tone-green)" }}>Created</p>}
                                             </div>
                                         </div>
@@ -525,7 +577,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                         </button>
                     ) : <span />}
                     <div className="flex items-center gap-3">
-                        <button type="button" onClick={onClose} disabled={busy} className="px-4 py-2 text-sm rounded-lg font-medium hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-secondary)" }}>
+                        <button type="button" onClick={leave} disabled={busy} className="px-4 py-2 text-sm rounded-lg font-medium hover:bg-[var(--bg-hover)] disabled:opacity-50" style={{ color: "var(--text-secondary)" }}>
                             {rows.some((r) => r.done) ? "Close" : "Cancel"}
                         </button>
                         {step === "notes" ? (
@@ -536,11 +588,11 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                                 {busy ? "Reading notes…" : "Find tasks"}
                             </button>
                         ) : (
-                            <button type="button" onClick={createSelected} disabled={busy || selected.length === 0 || untitled || !meetingTitle.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                            <button type="button" onClick={createSelected} disabled={busy || (selected.length === 0 && !!meetingId) || untitled || !meetingTitle.trim()} className="px-5 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 disabled:opacity-50 hover:opacity-90" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
                                 {busy
                                     ? <span className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: "currentColor", borderTopColor: "transparent" }} />
                                     : <Plus className="w-4 h-4" />}
-                                {busy ? "Creating…" : `Create ${selected.length} task${selected.length === 1 ? "" : "s"}`}
+                                {busy ? "Saving…" : selected.length === 0 && !meetingId ? "Save the meeting" : `Create ${selected.length} task${selected.length === 1 ? "" : "s"}`}
                             </button>
                         )}
                     </div>
