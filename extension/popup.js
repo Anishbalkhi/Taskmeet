@@ -439,6 +439,17 @@ const loadCalendar = async () => {
     when.textContent = end && end.getTime() < now ? `${time}, over` : start.getTime() <= now ? `${time}, on now` : time;
     text.append(when);
     item.append(text);
+    // Only a meeting that is not over, and only a link the server passed as a known meeting service
+    if (typeof e.join === 'string' && /^https:\/\//.test(e.join) && !(end && end.getTime() < now)) {
+      const join = document.createElement('a');
+      join.href = e.join;
+      join.target = '_blank';
+      join.rel = 'noopener noreferrer';
+      join.className = 'join';
+      join.textContent = 'Join';
+      join.setAttribute('aria-label', `Join ${e.title || 'meeting'}`);
+      item.append(join);
+    }
     $('calList').append(item);
   });
 };

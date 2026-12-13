@@ -161,6 +161,19 @@ const readStamp = (value) => {
   };
 };
 
+// Where a meeting is held online. Only an https link to a known meeting service is passed on, so a
+// calendar entry cannot plant any other link on the page.
+const MEETING_HOSTS = /(^|\.)(meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com)$/i;
+const joinLink = (value) => {
+  for (const found of String(value || '').replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').match(/https:\/\/[^\s<>"')\]]+/gi) || []) {
+    try {
+      const url = new URL(found.replace(/[.,;]+$/, ''));
+      if (url.protocol === 'https:' && !url.username && MEETING_HOSTS.test(url.hostname)) return url.toString().slice(0, 500);
+    } catch { /* not a link after all */ }
+  }
+  return '';
+};
+
 const readEvents = (text) => {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
   const events = [];
@@ -192,6 +205,9 @@ const readEvents = (text) => {
     const zoneParam = /;TZID=("[^"]*"|[^;:]*)/i.exec(params)?.[1] || '';
     if (name === 'SUMMARY') event.title = unescapeText(value);
     else if (name === 'UID') event.uid = value.trim();
+    // Google writes the Meet link in its own field; other calendars put it in the place or the description
+    else if (name === 'X-GOOGLE-CONFERENCE' || name === 'URL') event.join = joinLink(value) || event.join;
+    else if (name === 'LOCATION' || name === 'DESCRIPTION') event.join = event.join || joinLink(value);
     else if (name === 'STATUS') event.status = value.trim().toUpperCase();
     else if (name === 'RRULE') event.rrule = value.trim();
     else if (name === 'DTSTART') { event.start = readStamp(value); event.zone = zoneParam; }
@@ -307,7 +323,7 @@ export const eventsFromIcs = (text, now = Date.now()) => {
     const push = (wall, recurring) => {
       const startMs = wallToUtc(wall, zone);
       if (startMs < from || startMs > to) return;
-      found.push({ id: `${event.uid || title}|${startMs}`, title, start: new Date(startMs).toISOString(), end: new Date(startMs + length).toISOString(), recurring });
+      found.push({ id: `${event.uid || title}|${startMs}`, title, start: new Date(startMs).toISOString(), end: new Date(startMs + length).toISOString(), recurring, ...(event.join ? { join: event.join } : {}) });
     };
 
     if (event.rrule && !event.recurrenceId) {

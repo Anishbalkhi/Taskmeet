@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, Loader2, Plus, Repeat } from "lucide-react";
+import { CalendarDays, Check, Loader2, Plus, Repeat, Video } from "lucide-react";
 import { getCalendar, connectCalendar, disconnectCalendar } from "../../api/calendarApi";
 import { useFeedback } from "../common/Feedback";
 
@@ -196,6 +196,11 @@ const CalendarPanel = ({ meetings, onAddNotes }) => {
                             <li key={event.id} className="flex items-center gap-3 py-2" style={{ borderTop: index ? "1px solid var(--border-primary)" : "none" }}>
                                 <p className="flex-1 min-w-0 text-sm truncate" style={{ color: "var(--text-secondary)" }}>{event.title}</p>
                                 <p className="text-xs shrink-0" style={{ color: "var(--text-tertiary)" }}>{when(event.start)}</p>
+                                {event.join && (
+                                    <a href={event.join} target="_blank" rel="noopener noreferrer" aria-label={`Join ${event.title}`} className="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 shrink-0" style={quietBtn}>
+                                        <Video className="w-3.5 h-3.5" aria-hidden="true" /> Join
+                                    </a>
+                                )}
                             </li>
                         ))}
                     </ul>

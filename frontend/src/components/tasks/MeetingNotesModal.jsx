@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { X, Sparkles, AlertCircle, ArrowLeft, Plus, Mic, Loader2 } from "lucide-react";
 import { useWorkspace } from "../../context/WorkspaceContext";
@@ -73,6 +73,20 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const [listening, setListening] = useState(false); // a recording is being turned into text
     const [recordingLanguage, setRecordingLanguage] = useState("spoken");
     const [recordingNote, setRecordingNote] = useState("");
+    // A recording carries voices, not names: the writer labels them "Speaker 1", "Speaker 2"
+    const [voiceNames, setVoiceNames] = useState({});
+    const voices = useMemo(() => [...new Set([...notes.matchAll(/^Speaker (\d{1,2}):/gm)].map((m) => m[1]))].slice(0, 10), [notes]);
+    const namedVoices = voices.filter((n) => (voiceNames[n] || "").trim());
+    const nameVoices = () => {
+        let next = notes;
+        namedVoices.forEach((n) => {
+            // A name is a label at the start of a line: one short line, no colon
+            const name = voiceNames[n].replace(/[:\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+            if (name) next = next.replace(new RegExp(`^Speaker ${n}:`, "gm"), `${name}:`);
+        });
+        setNotes(next.slice(0, MAX_NOTES));
+        setVoiceNames({});
+    };
     const fileRef = useRef(null);
     const uploadRef = useRef(null);
     // What the notes box holds right now, and which opening of this pop-up is on screen: a recording
@@ -332,6 +346,36 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                                 <span>Nothing is created until you review the list.</span>
                                 <span style={{ fontFamily: "var(--font-mono)" }}>{notes.length}/{MAX_NOTES}</span>
                             </div>
+                            {voices.length > 0 && (
+                                <fieldset className="mt-4 p-3 rounded-lg" style={{ border: "1px solid var(--border-primary)" }}>
+                                    <legend className="px-1 text-sm font-medium" style={{ color: "var(--text-secondary)" }}>Who is speaking?</legend>
+                                    <p className="text-xs mb-3 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                                        A recording has voices but no names. Type who each speaker is, so tasks go to the right person. Leave one empty to keep its label.
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {voices.map((n) => (
+                                            <label key={n} className="flex items-center gap-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+                                                <span className="shrink-0 w-20">Speaker {n}</span>
+                                                <input
+                                                    type="text"
+                                                    value={voiceNames[n] || ""}
+                                                    onChange={(e) => setVoiceNames((prev) => ({ ...prev, [n]: e.target.value.slice(0, 40) }))}
+                                                    placeholder="Name"
+                                                    list="voice-name-options"
+                                                    className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded-lg focus:outline-none"
+                                                    style={inputStyle}
+                                                />
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <datalist id="voice-name-options">
+                                        {(members || []).map((m) => <option key={m.id} value={m.name} />)}
+                                    </datalist>
+                                    <button type="button" onClick={nameVoices} disabled={!namedVoices.length} className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                        Put the names in
+                                    </button>
+                                </fieldset>
+                            )}
                             <div className="mt-4 pt-4 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderTop: "1px solid var(--border-primary)" }}>
                                 <input ref={fileRef} type="file" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.wav,.ogg,.webm,.aac,.flac" onChange={readRecording} className="sr-only" tabIndex={-1} aria-hidden="true" />
                                 <button ref={uploadRef} type="button" onClick={() => fileRef.current?.click()} disabled={busy || listening} className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)]" style={preset?.upload && !notes ? { background: "var(--accent-primary)", color: "var(--text-inverse)" } : { border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
