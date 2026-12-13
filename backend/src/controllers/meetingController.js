@@ -116,7 +116,7 @@ export const transcribeRecording = asyncHandler(async (req, res, next) => {
 
   try {
     const speakers = req.livePart ? readSpeakers(req) : [];
-    const { text, cutOff, untranslated, why } = await transcribeAudio({ buffer: req.body, mimeType, language: readLanguage(req), speakers });
+    const { text, cutOff, untranslated, why } = await transcribeAudio({ buffer: req.body, mimeType, language: readLanguage(req), speakers, live: !!req.livePart });
     // A quiet minute in a live meeting is normal, not a mistake
     if (!text && req.livePart) return res.json({ success: true, data: { transcript: '', cutOff: false } });
     if (!text) return next(new ErrorResponse('No speech was found in that recording.', 422));

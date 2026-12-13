@@ -74,6 +74,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
     const [recordingLanguage, setRecordingLanguage] = useState("spoken");
     const [recordingNote, setRecordingNote] = useState("");
     const fileRef = useRef(null);
+    const uploadRef = useRef(null);
     // What the notes box holds right now, and which opening of this pop-up is on screen: a recording
     // takes a minute or two to read, and by then the person may have typed more, or closed and reopened it
     const notesRef = useRef("");
@@ -96,6 +97,10 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
         setSeriesTouched(!!preset?.series);
         setListening(false);
         setRecordingNote("");
+        // Opened from "Upload a recording": start on that button instead of the notes box
+        if (!preset?.upload) return undefined;
+        const timer = setTimeout(() => uploadRef.current?.focus(), 80);
+        return () => clearTimeout(timer);
     }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The previous meeting, to remind people what is still open from it
@@ -156,7 +161,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
             setMethod(res.data.data.method);
             setReadOut({ summary: res.data.data.summary || "", decisions: res.data.data.decisions || [] });
             if (found.length === 0) {
-                setError("No action items found in these notes. Try writing each one on its own line, for example \"Priya to send the proposal by Friday\".");
+                setError("No tasks found in these notes. Try writing each one on its own line, for example \"Priya to send the proposal by Friday\".");
                 return;
             }
             setRows(found.map((t, i) => ({ ...t, key: i, selected: true, assignedTo: t.assignedTo || "", dueDate: t.dueDate || "" })));
@@ -329,7 +334,7 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
                             </div>
                             <div className="mt-4 pt-4 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderTop: "1px solid var(--border-primary)" }}>
                                 <input ref={fileRef} type="file" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.wav,.ogg,.webm,.aac,.flac" onChange={readRecording} className="sr-only" tabIndex={-1} aria-hidden="true" />
-                                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy || listening} className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                <button ref={uploadRef} type="button" onClick={() => fileRef.current?.click()} disabled={busy || listening} className="px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-secondary)]" style={preset?.upload && !notes ? { background: "var(--accent-primary)", color: "var(--text-inverse)" } : { border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
                                     {listening ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
                                     {listening ? "Listening to the recording…" : "Upload a recording"}
                                 </button>

@@ -1,4 +1,4 @@
-import { aiIsConfigured, generateJson, logAiError } from './aiService.js';
+import { aiIsConfigured, generateJson, logAiError, modelForNotes } from './aiService.js';
 
 // Turns pasted meeting notes into proposed tasks, a short summary and the decisions made.
 // Uses the configured AI (see aiService.js); without a key, or if the AI call fails, it falls
@@ -57,6 +57,7 @@ Also return:
 const describeMembers = (members) => members.map((m) => `- ${m.name} <${m.email}>`).join('\n');
 
 const extractWithAI = ({ notes, members, today, weekday }) => generateJson({
+  geminiModel: modelForNotes(notes),
   maxTokens: 8192,
   schema: TASKS_SCHEMA,
   system: SYSTEM_PROMPT,

@@ -37,6 +37,15 @@
   .list button, .mini { width: auto; margin: 0; padding: 5px 10px; font-size: 12px; }
   h2 { font-size: 12px; margin: 14px 0 0; color: #454757; }
   kbd { font: inherit; font-size: 11px; background: #eeeef3; border-radius: 5px; padding: 1px 5px; }
+  .tabs { display: flex; gap: 4px; background: #eeeef3; border-radius: 12px; padding: 4px; margin: 0 0 12px; }
+  .tabs button { flex: 1; margin: 0; padding: 6px 4px; font-size: 13px; background: transparent; color: #454757; border-radius: 9px; }
+  .tabs button[aria-selected="true"] { background: #fff; color: #14151c; box-shadow: 0 1px 2px rgba(20, 21, 28, .15); }
+  .count { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 99px; background: #b3261e; color: #fff; font-size: 11px; line-height: 16px; }
+  .late { color: #b3261e; }
+  .summary { font-size: 12px; background: #f4f4f8; border-radius: 10px; padding: 8px 10px; margin: 6px 0 0; color: #14151c; }
+  .summary p { margin: 0 0 6px; color: inherit; }
+  .summary ul { margin: 0 0 6px; padding-left: 16px; }
+  html { overflow-x: hidden; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -45,6 +54,13 @@
   <h1>MeetTask Live</h1>
   <p id="problem" class="problem" role="alert" hidden></p>
 
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections" hidden>
+    <button type="button" role="tab" id="tabMeeting" data-tab="meeting" aria-controls="panelMeeting" aria-selected="true">Meeting</button>
+    <button type="button" role="tab" id="tabMine" data-tab="mine" aria-controls="panelMine" aria-selected="false">My tasks</button>
+    <button type="button" role="tab" id="tabToday" data-tab="today" aria-controls="panelToday" aria-selected="false">Today <span class="count" id="unread" hidden></span></button>
+  </nav>
+
+  <div id="panelMeeting" role="tabpanel" aria-labelledby="tabMeeting">
   <section id="connect" hidden>
     <p>Connect your MeetTask account first.</p>
     <button id="openSetup" type="button">Set up</button>
@@ -112,6 +128,28 @@
     <select id="saveTo"></select>
   </div>
   <button id="end" type="button" hidden>End meeting and find tasks</button>
+  </div>
+
+  <div id="panelMine" role="tabpanel" aria-labelledby="tabMine" hidden>
+    <form class="note" id="addForm" style="margin-top:0">
+      <input id="addTitle" type="text" maxlength="200" placeholder="Add a task for yourself" aria-label="Add a task for yourself">
+      <button class="quiet" type="submit">Add</button>
+    </form>
+    <p id="mineNote" aria-live="polite" hidden></p>
+    <div id="mineLists"></div>
+    <button id="openTasks" class="quiet" type="button">Open all my tasks</button>
+  </div>
+
+  <div id="panelToday" role="tabpanel" aria-labelledby="tabToday" hidden>
+    <h2 style="margin-top:0">Meetings today</h2>
+    <p id="calNote" aria-live="polite" hidden></p>
+    <ul class="list" id="calList"></ul>
+    <button id="openCal" class="quiet" type="button" hidden>Connect your calendar</button>
+    <h2>Notifications</h2>
+    <p id="notifNote" aria-live="polite" hidden></p>
+    <ul class="list" id="notifList"></ul>
+    <button id="openNotifs" class="quiet" type="button">Open notifications</button>
+  </div>
 </main>
 <script src="popup.js"></script>
 </body>

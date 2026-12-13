@@ -3,7 +3,7 @@ import Meeting from '../models/Meeting.js';
 import Task from '../models/Task.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import ErrorResponse from '../utils/ErrorResponse.js';
-import { aiIsConfigured, generateJson, logAiError, TRANSLATE_TO } from '../services/aiService.js';
+import { aiIsConfigured, generateJson, logAiError, modelForNotes, TRANSLATE_TO } from '../services/aiService.js';
 import { judgeSeries, formatReport } from './meetingController.js';
 
 const MANAGER_ROLES = ['owner', 'admin', 'manager'];
@@ -156,6 +156,7 @@ export const describeMeeting = asyncHandler(async (req, res, next) => {
   const language = Object.hasOwn(REPORT_LANGUAGE, req.body?.language) ? req.body.language : 'english';
   try {
     const write = (extra = '') => generateJson({
+      geminiModel: modelForNotes(meeting.notes),
       maxTokens: 8192,
       schema: REPORT_SCHEMA,
       system: `You write a clear report of a work meeting from its notes or transcript, for someone who was not there.

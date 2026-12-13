@@ -36,7 +36,7 @@ export const FollowThroughRing = ({ score, size = 72 }) => {
             className="relative shrink-0"
             style={{ width: size, height: size }}
             role="img"
-            aria-label={score.total ? `Follow-through ${percent}%` : "No tasks linked"}
+            aria-label={score.total ? `${percent}% of the tasks are done` : "No tasks linked"}
         >
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }} aria-hidden="true">
                 <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} style={{ stroke: "var(--border-primary)" }} />
@@ -74,7 +74,7 @@ export const FollowThroughBar = ({ score, className = "" }) => {
                 aria-valuenow={score.percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Follow-through"
+                aria-label="How much got done"
             >
                 <div className="h-full rounded-full" style={{ width: `${score.percent}%`, background: complete ? "var(--tone-green)" : "var(--text-primary)" }} />
             </div>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Sparkles, ChevronRight, Loader2, Radio } from "lucide-react";
+import { FileText, Sparkles, ChevronRight, ChevronDown, Loader2, Radio, Mic, Plus } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { useTaskActions } from "../context/TaskActionsContext";
 import usePermission from "../hooks/usePermission";
@@ -147,6 +147,49 @@ const AskBox = ({ workspaceId }) => {
     );
 };
 
+// The three ways a meeting gets into MeetTask, behind one button
+const WAYS = [
+    { key: "notes", icon: FileText, title: "Paste notes", detail: "Type or paste what was said" },
+    { key: "upload", icon: Mic, title: "Upload a recording", detail: "An audio or video file of the meeting" },
+    { key: "live", icon: Radio, title: "Listen live", detail: "MeetTask writes it down while you talk" },
+];
+
+const AddMeeting = ({ onPick, align = "right" }) => {
+    const [open, setOpen] = useState(false);
+    const box = useRef(null);
+    const button = useRef(null);
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const outside = (event) => { if (!box.current?.contains(event.target)) setOpen(false); };
+        const escape = (event) => { if (event.key === "Escape") { setOpen(false); button.current?.focus(); } };
+        document.addEventListener("mousedown", outside);
+        document.addEventListener("keydown", escape);
+        return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
+    }, [open]);
+
+    return (
+        <div ref={box} className="relative inline-block text-left">
+            <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
+                <Plus className="w-4 h-4" /> Add a meeting <ChevronDown className="w-4 h-4" />
+            </button>
+            {open && (
+                <div role="menu" aria-label="How to add a meeting" className={`absolute z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl p-1.5 shadow-lg ${align === "right" ? "right-0" : "left-1/2 -translate-x-1/2"}`} style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
+                    {WAYS.map((way, index) => (
+                        <button key={way.key} type="button" role="menuitem" autoFocus={index === 0} onClick={() => { setOpen(false); onPick(way.key); }} className="w-full text-left px-3 py-2.5 rounded-lg flex items-start gap-3 hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)] focus:outline-none">
+                            <way.icon className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--text-secondary)" }} />
+                            <span className="min-w-0">
+                                <span className="block text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{way.title}</span>
+                                <span className="block text-xs" style={{ color: "var(--text-tertiary)" }}>{way.detail}</span>
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
 /** Every meeting whose notes became tasks, with how many of those tasks are done. */
 const Meetings = () => {
     const { currentWorkspace, tasks, loading: workspaceLoading } = useWorkspace();
@@ -156,6 +199,11 @@ const Meetings = () => {
     const [error, setError] = useState("");
     const [seriesList, setSeriesList] = useState([]);
     const [liveOpen, setLiveOpen] = useState(false);
+    const addMeeting = (way) => {
+        if (way === "live") setLiveOpen(true);
+        else if (way === "upload") openFromNotes({ title: "", series: "", upload: true });
+        else openFromNotes();
+    };
     // Verdicts are for owners, admins and managers
     const canSeeVerdicts = usePermission("deleteAnyTask");
 
@@ -233,11 +281,9 @@ const Meetings = () => {
                 </div>
                 <p className="font-semibold mb-1" style={{ color: "var(--text-primary)" }}>No meetings yet</p>
                 <p className="text-sm mb-5 max-w-sm mx-auto" style={{ color: "var(--text-tertiary)" }}>
-                    Paste the notes from a meeting and MeetTask turns them into tasks, then keeps track of whether they get done.
+                    Paste notes, upload a recording or listen live. MeetTask turns the meeting into tasks, then keeps track of whether they get done.
                 </p>
-                <button onClick={openFromNotes} className="px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2" style={primaryBtn}>
-                    <Sparkles className="w-4 h-4" /> Add meeting notes
-                </button>
+                <AddMeeting onPick={addMeeting} align="center" />
             </div>
         );
     } else {
@@ -247,9 +293,9 @@ const Meetings = () => {
                     <div className="flex items-center gap-4">
                         <FollowThroughRing score={overall} />
                         <div className="min-w-0">
-                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Follow-through across {meetings.length} meeting{meetings.length === 1 ? "" : "s"}</p>
+                            <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>How much got done across {meetings.length} meeting{meetings.length === 1 ? "" : "s"}</p>
                             <p className="text-lg font-semibold mt-0.5" style={{ color: "var(--text-primary)" }}>
-                                {overall.total ? `${overall.done} of ${overall.total} action items done` : "No tasks linked yet"}
+                                {overall.total ? `${overall.done} of ${overall.total} tasks done` : "No tasks linked yet"}
                             </p>
                             <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
                                 {overall.open} still open
@@ -303,15 +349,8 @@ const Meetings = () => {
                     <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-tertiary)" }}>What each meeting led to, and how much of it got done</p>
                 </div>
                 {currentWorkspace && (
-                    <div className="flex items-center gap-2 shrink-0">
-                        <button onClick={() => setLiveOpen(true)} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-hover)]" style={{ border: "1px solid var(--border-primary)", color: "var(--text-primary)" }}>
-                            <Radio className="w-4 h-4" /> <span className="max-sm:hidden inline">Live meeting</span><span className="sm:hidden">Live</span>
-                        </button>
-                        {meetings.length > 0 && (
-                            <button onClick={openFromNotes} className="px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 hover:opacity-90" style={primaryBtn}>
-                                <Sparkles className="w-4 h-4" /> <span className="max-sm:hidden inline">Add meeting notes</span><span className="sm:hidden">Add</span>
-                            </button>
-                        )}
+                    <div className="shrink-0">
+                        <AddMeeting onPick={addMeeting} />
                     </div>
                 )}
             </div>

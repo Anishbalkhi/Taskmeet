@@ -32,6 +32,7 @@ const MeetingDetail = () => {
     const { toast, confirm } = useFeedback();
 
     const [meeting, setMeeting] = useState(null);
+    const [tab, setTab] = useState("tasks");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [deleting, setDeleting] = useState(false);
@@ -274,7 +275,7 @@ const MeetingDetail = () => {
                     ) : (meeting.series || canDelete) && (
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mt-1.5" style={{ color: "var(--text-tertiary)" }}>
                             <Repeat className="w-3.5 h-3.5 shrink-0" />
-                            {meeting.series ? <span>Part of <span className="font-semibold" style={{ color: "var(--text-secondary)" }}>{meeting.series}</span></span> : <span>One-off meeting</span>}
+                            {meeting.series ? <span>Part of <span className="font-semibold" style={{ color: "var(--text-secondary)" }}>{meeting.series}</span></span> : <span>Not a repeating meeting</span>}
                             {canDelete && (
                                 <button type="button" onClick={() => { setSeriesDraft(meeting.series || ""); setEditingSeries(true); }} className="no-touch-min underline underline-offset-2" style={{ color: "var(--text-secondary)" }}>
                                     {meeting.series ? "Change" : "Add to a repeating meeting"}
@@ -283,8 +284,8 @@ const MeetingDetail = () => {
                         </p>
                     )}
                 </div>
-                <button onClick={handleFollowUp} disabled={drafting} aria-label="Draft a follow-up message" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
-                    {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} <span className="max-sm:hidden inline">{drafting ? "Writing…" : "Follow-up"}</span>
+                <button onClick={() => { setTab("share"); handleFollowUp(); }} disabled={drafting} aria-label="Draft a follow-up message" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                    {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} <span className="max-sm:hidden inline">{drafting ? "Writing…" : "Message"}</span>
                 </button>
                 {canDelete && (
                     <button onClick={handleDelete} disabled={deleting} aria-label="Delete meeting" className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
@@ -299,7 +300,7 @@ const MeetingDetail = () => {
                         <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Tasks saved. Tell everyone what they own?</p>
                         <p className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>Get a ready message listing each person's tasks and due dates. You copy and send it yourself.</p>
                     </div>
-                    <button type="button" onClick={handleFollowUp} disabled={drafting} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                    <button type="button" onClick={() => { setTab("share"); handleFollowUp(); }} disabled={drafting} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
                         {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {drafting ? "Writing…" : "Draft the recap"}
                     </button>
                     <button type="button" onClick={() => setOfferRecap(false)} aria-label="Dismiss" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
@@ -308,11 +309,21 @@ const MeetingDetail = () => {
                 </div>
             )}
 
+            <div role="tablist" aria-label="Parts of this meeting" className="mb-4">
+                {[["tasks", `Tasks (${score.total})`], ["summary", "Summary"], ["report", "Full report"], ["share", "Share"]].map(([key, label]) => (
+                    <button key={key} type="button" role="tab" id={`meeting-tab-${key}`} aria-selected={tab === key} aria-controls={`meeting-panel-${key}`} onClick={() => setTab(key)} className="whitespace-nowrap text-sm font-semibold">
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            {tab === "tasks" && (
+            <div role="tabpanel" id="meeting-panel-tasks" aria-labelledby="meeting-tab-tasks">
             <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Score" style={card}>
                 <div className="flex items-center gap-4">
                     <FollowThroughRing score={score} />
                     <div className="min-w-0">
-                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>Follow-through</p>
+                        <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>How much got done</p>
                         <p className="text-lg font-semibold mt-0.5" style={{ color: "var(--text-primary)" }}>
                             {score.total === 0 ? "No tasks linked" : `${score.done} of ${score.total} done`}
                         </p>
@@ -321,7 +332,7 @@ const MeetingDetail = () => {
                                 ? "No tasks are linked to this meeting"
                                 : score.open === 0
                                     ? "Everything from this meeting is done"
-                                    : `${score.open} action item${score.open === 1 ? "" : "s"} still open`}
+                                    : `${score.open} task${score.open === 1 ? "" : "s"} still open`}
                         </p>
                         {laterMeetings > 0 && score.open > 0 && (
                             <p className="text-xs font-semibold mt-1" style={{ color: "var(--tone-amber)" }}>
@@ -339,42 +350,41 @@ const MeetingDetail = () => {
                                 <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md" style={{ background: "var(--bg-hover)", color: "var(--text-secondary)" }}>{count}</span>
                             </span>
                         ))}
-                        {canDelete && recapPeople > 0 && (
-                            <button type="button" onClick={handleEmailRecap} disabled={emailing} className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
-                                {emailing ? "Sending…" : "Email each person their tasks"}
-                            </button>
-                        )}
                     </div>
                 )}
             </div>
 
-            {followUp && (
-                <div className="rounded-lg p-4 sm:p-5 mb-4 clipped" data-tab="Follow-up" style={card}>
-                    <div className="flex items-center justify-between gap-3 mb-2">
-                        <label htmlFor="follow-up-text" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>Follow-up message</label>
-                        <button type="button" onClick={() => setFollowUp(null)} aria-label="Close follow-up" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
-                            <X className="w-4 h-4" />
-                        </button>
-                    </div>
-                    <textarea
-                        id="follow-up-text"
-                        value={followUp.message}
-                        onChange={(e) => setFollowUp({ ...followUp, message: e.target.value })}
-                        rows={Math.min(16, Math.max(6, followUp.message.split("\n").length + 1))}
-                        className="w-full rounded-lg px-3 py-2.5 text-sm leading-relaxed focus:outline-none"
-                        style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text-primary)" }}
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                            {followUp.method === "ai" ? "Drafted by AI from this meeting's tasks. Read it before you send it." : "Built from this meeting's tasks."} Nothing is sent from here.
-                        </p>
-                        <button type="button" onClick={copyFollowUp} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
-                            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy"}
-                        </button>
-                    </div>
+            <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>Tasks from this meeting</h2>
+            {ordered.length === 0 ? (
+                <div className="rounded-xl p-6 text-sm mb-4" style={{ ...card, color: "var(--text-tertiary)" }}>
+                    The tasks from this meeting were deleted or moved off it.
                 </div>
+            ) : (
+                <ul className="rounded-xl mb-4" style={card}>
+                    {ordered.map((task, index) => (
+                        <li key={task.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3" style={{ borderTop: index ? "1px solid var(--border-primary)" : "none" }}>
+                            <div className="flex-1 min-w-[180px]">
+                                <TaskTitle task={task} showMeeting={false} />
+                                {laterMeetings > 0 && getStatus(task.status).value !== "Completed" && (
+                                    <span className="inline-block text-[11px] font-semibold mt-1 px-1.5 py-0.5 rounded" style={{ color: "var(--tone-amber)", border: "1px solid var(--tone-amber)" }}>
+                                        Carried over {laterMeetings} meeting{laterMeetings === 1 ? "" : "s"}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="w-32 min-w-0"><PersonChip person={task.assignedTo} /></div>
+                            <div className="w-24"><DueTag task={task} /></div>
+                            <div className="w-28"><StatusMenu task={task} editable={canChangeStatus(task)} /></div>
+                            <TaskMenu task={task} />
+                        </li>
+                    ))}
+                </ul>
             )}
 
+            </div>
+            )}
+
+            {tab === "summary" && (
+            <div role="tabpanel" id="meeting-panel-summary" aria-labelledby="meeting-tab-summary">
             {(meeting.summary || meeting.decisions?.length > 0) && (
                 <div className="rounded-lg p-4 sm:p-5 mb-4 space-y-4" data-tab="Summary" style={card}>
                     {meeting.summary && (
@@ -398,6 +408,27 @@ const MeetingDetail = () => {
                 </div>
             )}
 
+            {!meeting.summary && !(meeting.decisions?.length > 0) && (
+                <div className="rounded-xl p-6 text-sm mb-4" style={{ ...card, color: "var(--text-tertiary)" }}>No summary was saved for this meeting.</div>
+            )}
+            {meeting.notes && (
+                <details className="rounded-xl clipped" data-tab="Notes" style={card}>
+                    <summary className="px-4 py-3 text-sm font-semibold cursor-pointer" style={{ color: "var(--text-secondary)" }}>Original notes</summary>
+                    <pre className="px-4 pb-4 text-sm whitespace-pre-wrap" style={{ color: "var(--text-tertiary)", fontFamily: "inherit", overflowWrap: "anywhere" }}>{meeting.notes}</pre>
+                    {canDelete && (
+                        <div className="px-4 pb-4">
+                            <button type="button" onClick={handleDeleteNotes} disabled={deletingNotes} className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                <Trash2 className="w-4 h-4" /> {deletingNotes ? "Deleting…" : "Delete these notes"}
+                            </button>
+                        </div>
+                    )}
+                </details>
+            )}
+            </div>
+            )}
+
+            {tab === "report" && (
+            <div role="tabpanel" id="meeting-panel-report" aria-labelledby="meeting-tab-report">
             {(meeting.report || meeting.notes) && (
                 <div className="rounded-lg p-4 sm:p-5 mb-4" data-tab="Report" style={card}>
                     <div className="flex flex-wrap items-center gap-2 justify-between">
@@ -452,7 +483,7 @@ const MeetingDetail = () => {
                             )}
                             {meeting.report.questions.length > 0 && (
                                 <div>
-                                    <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Still open</p>
+                                    <p className="text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-tertiary)" }}>Questions left open</p>
                                     <ul className="list-disc pl-5 space-y-0.5">{meeting.report.questions.map((question, i) => <li key={i}>{question}</li>)}</ul>
                                 </div>
                             )}
@@ -462,45 +493,70 @@ const MeetingDetail = () => {
                 </div>
             )}
 
-            <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--text-secondary)" }}>Action items</h2>
-            {ordered.length === 0 ? (
-                <div className="rounded-xl p-6 text-sm mb-4" style={{ ...card, color: "var(--text-tertiary)" }}>
-                    The tasks from this meeting were deleted or moved off it.
-                </div>
-            ) : (
-                <ul className="rounded-xl mb-4" style={card}>
-                    {ordered.map((task, index) => (
-                        <li key={task.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3" style={{ borderTop: index ? "1px solid var(--border-primary)" : "none" }}>
-                            <div className="flex-1 min-w-[180px]">
-                                <TaskTitle task={task} showMeeting={false} />
-                                {laterMeetings > 0 && getStatus(task.status).value !== "Completed" && (
-                                    <span className="inline-block text-[11px] font-semibold mt-1 px-1.5 py-0.5 rounded" style={{ color: "var(--tone-amber)", border: "1px solid var(--tone-amber)" }}>
-                                        Carried over {laterMeetings} meeting{laterMeetings === 1 ? "" : "s"}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="w-32 min-w-0"><PersonChip person={task.assignedTo} /></div>
-                            <div className="w-24"><DueTag task={task} /></div>
-                            <div className="w-28"><StatusMenu task={task} editable={canChangeStatus(task)} /></div>
-                            <TaskMenu task={task} />
-                        </li>
-                    ))}
-                </ul>
+            {!meeting.report && !meeting.notes && (
+                <div className="rounded-xl p-6 text-sm mb-4" style={{ ...card, color: "var(--text-tertiary)" }}>The notes of this meeting were deleted, so a report cannot be written.</div>
+            )}
+            </div>
             )}
 
-            {meeting.notes && (
-                <details className="rounded-xl clipped" data-tab="Notes" style={card}>
-                    <summary className="px-4 py-3 text-sm font-semibold cursor-pointer" style={{ color: "var(--text-secondary)" }}>Original notes</summary>
-                    <pre className="px-4 pb-4 text-sm whitespace-pre-wrap" style={{ color: "var(--text-tertiary)", fontFamily: "inherit", overflowWrap: "anywhere" }}>{meeting.notes}</pre>
-                    {canDelete && (
-                        <div className="px-4 pb-4">
-                            <button type="button" onClick={handleDeleteNotes} disabled={deletingNotes} className="px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
-                                <Trash2 className="w-4 h-4" /> {deletingNotes ? "Deleting…" : "Delete these notes"}
-                            </button>
-                        </div>
-                    )}
-                </details>
+            {tab === "share" && (
+            <div role="tabpanel" id="meeting-panel-share" aria-labelledby="meeting-tab-share">
+            {!followUp && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4 flex flex-wrap items-center gap-3" style={card}>
+                    <div className="min-w-0 flex-1 basis-56">
+                        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>A message you can send</p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>Lists each person's tasks and due dates. You copy it and send it yourself; nothing is sent from here.</p>
+                    </div>
+                    <button type="button" onClick={handleFollowUp} disabled={drafting} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                        {drafting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} {drafting ? "Writing…" : "Write the message"}
+                    </button>
+                </div>
             )}
+            {followUp && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4 clipped" data-tab="Follow-up" style={card}>
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                        <label htmlFor="follow-up-text" className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>Follow-up message</label>
+                        <button type="button" onClick={() => setFollowUp(null)} aria-label="Close follow-up" className="no-touch-min p-1 rounded" style={{ color: "var(--text-tertiary)" }}>
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                    <textarea
+                        id="follow-up-text"
+                        value={followUp.message}
+                        onChange={(e) => setFollowUp({ ...followUp, message: e.target.value })}
+                        rows={Math.min(16, Math.max(6, followUp.message.split("\n").length + 1))}
+                        className="w-full rounded-lg px-3 py-2.5 text-sm leading-relaxed focus:outline-none"
+                        style={{ background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text-primary)" }}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
+                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            {followUp.method === "ai" ? "Drafted by AI from this meeting's tasks. Read it before you send it." : "Built from this meeting's tasks."} Nothing is sent from here.
+                        </p>
+                        <button type="button" onClick={copyFollowUp} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0" style={{ background: "var(--accent-primary)", color: "var(--text-inverse)" }}>
+                            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy"}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {canDelete && (
+                <div className="rounded-lg p-4 sm:p-5 mb-4 flex flex-wrap items-center gap-3" style={card}>
+                    <div className="min-w-0 flex-1 basis-56">
+                        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Email each person their tasks</p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+                            {recapPeople > 0 ? "MeetTask emails everyone who still has open tasks from this meeting. Each person gets only their own list." : "Nobody else has open tasks from this meeting, so there is nobody to email."}
+                        </p>
+                    </div>
+                    {recapPeople > 0 && (
+                        <button type="button" onClick={handleEmailRecap} disabled={emailing} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={{ border: "1px solid var(--border-primary)", color: "var(--text-secondary)" }}>
+                                {emailing ? "Sending…" : "Send the emails"}
+                            </button>
+                    )}
+                </div>
+            )}
+            </div>
+            )}
+
         </div>
     );
 };
