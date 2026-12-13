@@ -190,12 +190,14 @@ const MeetingNotesModal = ({ isOpen, onClose, onCreated, preset = null }) => {
             const openedAs = opening.current;
             const res = await transcribeRecording(currentWorkspace.id, file, type, recordingLanguage);
             if (openedAs !== opening.current) return;   // closed and opened again meanwhile: not these notes
-            const { transcript, cutOff } = res.data.data;
+            const { transcript, cutOff, untranslated, why } = res.data.data;
             const typed = notesRef.current.trim();   // including anything typed while the recording was read
             const joined = (typed ? `${typed}\n\n` : "") + transcript;
             const tooLong = joined.length > MAX_NOTES;
             setNotes(joined.slice(0, MAX_NOTES));
-            setRecordingNote(cutOff
+            setRecordingNote(untranslated
+                ? `The recording was written down, but putting it into ${untranslated} did not work (reason: ${why || "unknown"}), so it is in the language that was spoken. Try the upload again in a minute.`
+                : cutOff
                 ? "The recording was long, so the transcript stops before the end. Read it through before finding tasks."
                 : `Transcript of "${file.name}" added${tooLong ? `, cut to ${MAX_NOTES} characters` : ""}. Read it through before finding tasks.`);
         } catch (err) {

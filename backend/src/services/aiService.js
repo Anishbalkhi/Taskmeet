@@ -145,7 +145,9 @@ const ONE_STEP = ['spoken', 'english', 'hindi'];
 
 const translateText = async (text, name) => {
   const result = await generateJson({
-    maxTokens: 16384,
+    // The same answer size as every other request here: the larger one this used to ask for is the
+    // only thing that set it apart from the requests that work on the live server
+    maxTokens: 8192,
     schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
     system: `You translate the written record of a work meeting into ${name}, in the script ${name} is normally written in.
 
@@ -166,7 +168,13 @@ export const transcribeAudio = async ({ buffer, mimeType, language = 'spoken', s
       return { ...heard, text: await translateText(heard.text, TRANSLATE_TO[language]) };
     } catch (error) {
       logAiError('Translation AI', error);
-      return heard;
+      // Said out loud, never passed off as a translation. `why` is a short class of failure, not the provider's words.
+      const why = error?.status ? String(error.status)
+        : error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout'
+        : /cut off/i.test(error?.message || '') ? 'too long'
+        : error instanceof SyntaxError ? 'unreadable answer'
+        : 'no answer';
+      return { ...heard, untranslated: TRANSLATE_TO[language], why };
     }
   }
   if (!canTranscribe()) throw new Error('No Gemini key is configured');
